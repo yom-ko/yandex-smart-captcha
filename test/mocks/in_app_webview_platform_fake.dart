@@ -65,6 +65,21 @@ class PlatformInAppWebViewWidgetFake extends PlatformInAppWebViewWidget {
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
 
+  /// Simulates Android reporting that the WebView renderer process is gone.
+  void simulateRenderProcessGone() {
+    params.onRenderProcessGone?.call(
+      InAppWebViewController.fromPlatform(platform: controller),
+      RenderProcessGoneDetail(didCrash: true),
+    );
+  }
+
+  /// Simulates iOS reporting that the WebView content process terminated.
+  void simulateWebContentProcessDidTerminate() {
+    params.onWebContentProcessDidTerminate?.call(
+      InAppWebViewController.fromPlatform(platform: controller),
+    );
+  }
+
   @override
   T controllerFromPlatform<T>(PlatformInAppWebViewController controller) {
     return InAppWebViewController.fromPlatform(platform: controller) as T;

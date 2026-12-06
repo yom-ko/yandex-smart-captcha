@@ -19,10 +19,12 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
 
   final _isReady = ValueNotifier<bool>(false);
   final _isLoaded = ValueNotifier<bool>(false);
+  final _webViewGeneration = ValueNotifier<int>(0);
 
   @override
   ValueListenable<bool> get isReady => _isReady;
   ValueListenable<bool> get isLoaded => _isLoaded;
+  ValueListenable<int> get webViewGeneration => _webViewGeneration;
 
   CaptchaAdapterController({
     required this.config,
@@ -56,14 +58,25 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     _isReady.value = false;
     _isLoaded.value = false;
 
+    final generation = _webViewGeneration.value;
     for (final event in CaptchaEvent.values) {
       _webViewController!.addJavaScriptHandler(
         handlerName: event.name,
         callback: (args) {
+          if (generation != _webViewGeneration.value) return;
           _handleEvent(event, args);
         },
       );
     }
+  }
+
+  void recoverWebView(int generation) {
+    if (_isDisposed || generation != _webViewGeneration.value) return;
+    _webViewController = null;
+
+    _isReady.value = false;
+    _isLoaded.value = false;
+    _webViewGeneration.value++;
   }
 
   void _handleEvent(CaptchaEvent event, List<dynamic> args) {
@@ -142,6 +155,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     _isDisposed = true;
 
     _webViewController = null;
+    _webViewGeneration.dispose();
     _isLoaded.dispose();
     _isReady.dispose();
   }

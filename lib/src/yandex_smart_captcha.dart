@@ -24,7 +24,9 @@ final class CaptchaController {
   ///
   /// Becomes `true` when [YandexSmartCaptcha.onCaptchaReady] is invoked.
   /// Is `false` before the controller is attached to a widget, after [destroy]
-  /// is called, and once the widget is disposed or recreated.
+  /// is called, and once the widget is disposed or recreated. On native platforms,
+  /// it also becomes `false` while SmartCaptcha is reloaded after the WebView's
+  /// web content process is lost.
   ValueListenable<bool> get isReady => _isReady;
 
   /// Creates a controller for [YandexSmartCaptcha].
@@ -133,6 +135,10 @@ class YandexSmartCaptcha extends StatefulWidget {
   final Widget? loadingIndicator;
 
   /// Called when SmartCaptcha is fully loaded and initialized.
+  ///
+  /// On native platforms, if the WebView's web content process crashes or is
+  /// terminated by the system, SmartCaptcha is reloaded in a new WebView in
+  /// its initial state, and this callback is invoked again once it's ready.
   final VoidCallback? onCaptchaReady;
 
   /// Called when the challenge popup becomes visible.

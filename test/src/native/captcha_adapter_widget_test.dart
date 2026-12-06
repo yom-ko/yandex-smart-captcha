@@ -130,4 +130,71 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'recreates the WebView after its content process is lost',
+    (tester) async {
+      for (final loseProcess in [
+        (PlatformInAppWebViewWidgetFake webView) =>
+            webView.simulateRenderProcessGone(),
+        (PlatformInAppWebViewWidgetFake webView) =>
+            webView.simulateWebContentProcessDidTerminate(),
+      ]) {
+        var readyCalls = 0;
+        final controller = CaptchaAdapterController(
+          config: const CaptchaConfig(clientKey: 'client-key'),
+          baseUrl: null,
+          callbacks: CaptchaAdapterCallbacks(
+            onChallengeSolved: (_) {},
+            onCaptchaReady: () => readyCalls++,
+          ),
+        );
+        PlatformInAppWebViewWidgetFake currentWebView() =>
+            tester.widget<InAppWebView>(find.byType(InAppWebView)).platform
+                as PlatformInAppWebViewWidgetFake;
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: CaptchaAdapterWidget(
+              controller: controller,
+              loadingIndicator: const Text('Loading'),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final lostWebView = currentWebView();
+        lostWebView.controller.emit(CaptchaEvent.captchaReady.name);
+        await tester.pump();
+        expect(find.text('Loading'), findsNothing);
+
+        loseProcess(lostWebView);
+        await tester.pump();
+
+        final replacementWebView = currentWebView();
+        expect(replacementWebView, isNot(same(lostWebView)));
+        expect(controller.isReady.value, isFalse);
+        expect(find.text('Loading'), findsOneWidget);
+
+        loseProcess(lostWebView);
+        lostWebView.controller.emit(CaptchaEvent.captchaReady.name);
+        await tester.pump();
+
+        expect(currentWebView(), same(replacementWebView));
+        expect(readyCalls, 1);
+        expect(controller.isReady.value, isFalse);
+
+        replacementWebView.controller.emit(CaptchaEvent.captchaReady.name);
+        await tester.pump();
+
+        expect(readyCalls, 2);
+        expect(controller.isReady.value, isTrue);
+        expect(find.text('Loading'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      }
+    },
+  );
 }

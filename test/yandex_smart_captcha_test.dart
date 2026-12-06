@@ -421,6 +421,50 @@ void main() {
         captchaController.dispose();
       });
 
+      testWidgets(
+        'recovers after the WebView content process is lost',
+        (tester) async {
+          var readyCalls = 0;
+          final captchaController = CaptchaController();
+          final oldWebViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            controller: captchaController,
+            onCaptchaReady: () => readyCalls++,
+          );
+          await tester.pump();
+          oldWebViewController.emit(CaptchaEvent.captchaReady.name);
+          expect(captchaController.isReady.value, isTrue);
+
+          (tester.widget<InAppWebView>(find.byType(InAppWebView)).platform
+                  as PlatformInAppWebViewWidgetFake)
+              .simulateRenderProcessGone();
+          await tester.pump();
+
+          expect(captchaController.isReady.value, isFalse);
+          await captchaController.execute();
+          expect(oldWebViewController.evaluatedJavascriptSources, isEmpty);
+
+          final replacementWebViewController = (tester
+                  .widget<InAppWebView>(find.byType(InAppWebView))
+                  .platform as PlatformInAppWebViewWidgetFake)
+              .controller;
+          replacementWebViewController.emit(CaptchaEvent.captchaReady.name);
+
+          expect(readyCalls, 2);
+          expect(captchaController.isReady.value, isTrue);
+
+          await captchaController.execute();
+          expect(
+            replacementWebViewController.evaluatedJavascriptSources.single,
+            contains('execute'),
+          );
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          captchaController.dispose();
+        },
+      );
+
       testWidgets('moves to the replacement controller', (tester) async {
         final oldController = CaptchaController();
         final newController = CaptchaController();
