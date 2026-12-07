@@ -91,7 +91,7 @@ Flutter-level UI customization, callbacks, and an optional controller.
 | `onJavaScriptError`    |          | `null`  | Called when a JavaScript error occurs while loading or executing the SmartCaptcha script.               |
 | `onNavigationRequest`* |          | `null`  | Intercepts main-frame navigations inside the WebView. Default `null` value blocks all such navigations. |
 | `controller`           |          | `null`  | A controller for programmatically interacting with the SmartCaptcha instance.                           |
-| `baseUrl`*             |          | `null`  | An HTTP(S) base URL used for domain validation and resolving origin policy issues.                      |
+| `baseUrl`*             |          | `null`  | An absolute HTTP(S) URL used for domain validation and resolving origin policy issues.                  |
 
 ### CaptchaController properties and methods
 

@@ -14,10 +14,11 @@ Switches (hot restart applies a change; a debug --wasm run must be relaunched):
 `apply` adds, marked with E2E-TEMP comments:
   - a sanitized event history ("E2E: ..." above the buttons) fed by an allowlisted debugPrint hook;
   - a startup "Wasm: true|false" line;
-  - token-free onChallengeSolved and host-only onNavigationRequest logs;
+  - a host-only onNavigationRequest log;
   - an always-enabled "Probe" button that calls execute, reset, and destroy and logs "called: probe done".
 
-Every anchor must match exactly once; otherwise nothing is written and the script exits with 1.
+Every anchor, including the example's token-free onChallengeSolved log, must match exactly once;
+otherwise nothing is written and the script exits with 1.
 """
 
 import re
@@ -94,10 +95,6 @@ EDITS = [
         "return !e2eBlockNavigation && !url.contains('yandex.cloud');",
     ),
     (
-        "debugPrint('called: onChallengeSolved with token: $token');",
-        "debugPrint('called: onChallengeSolved, token non-null: ${token != null}');",
-    ),
-    (
         "            Padding(\n              padding: const EdgeInsets.all(16),\n",
         EVENT_HISTORY + "            Padding(\n              padding: const EdgeInsets.all(16),\n",
     ),
@@ -106,6 +103,9 @@ EDITS = [
         PROBE_BUTTON + "                    FilledButton.tonalIcon(\n",
     ),
 ]
+
+# Left unchanged: the event allowlists in events.sh and web.mjs rely on this token-free log.
+REQUIRED = ["'called: onChallengeSolved, token non-null: ${token != null}'"]
 
 
 def fail(message):
@@ -116,6 +116,10 @@ def fail(message):
 def apply(source):
     if 'E2E-TEMP' in source:
         fail('the file is already patched')
+    for required in REQUIRED:
+        count = source.count(required)
+        if count != 1:
+            fail(f'expected one match, found {count}: {required!r}')
     for old, new in EDITS:
         count = source.count(old)
         if count != 1:

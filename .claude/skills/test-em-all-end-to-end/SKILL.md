@@ -38,7 +38,7 @@ Use these tested helpers instead of writing your own.
 
 | Script | Purpose |
 | --- | --- |
-| [`patch_example.py`](./scripts/patch_example.py) | Applies the temporary example edits: token-free logs, the Wasm marker, an on-screen event history, a `Probe` button, and option switches. |
+| [`patch_example.py`](./scripts/patch_example.py) | Applies the temporary example edits: host-only navigation logs, the Wasm marker, an on-screen event history, a `Probe` button, and option switches. |
 | [`patrol_results.py`](./scripts/patrol_results.py) | Prints allowlisted Patrol test names, outcomes, and failure categories from Android JUnit XML or iOS `xcresulttool` JSON. |
 | [`snapshot.sh`](./scripts/snapshot.sh) | Creates an isolated working-tree snapshot while excluding known sensitive paths before staging. |
 | [`events.sh`](./scripts/events.sh) | Prints, counts, or waits for sanitized events in a `flutter run` log. |
@@ -199,7 +199,7 @@ python3 "<skill>/scripts/patch_example.py" apply "<tmp>/snapshot/example/lib/mai
 
 The command must print `ok`; on an error it changes nothing. Report its edits, all marked `E2E-TEMP`:
 
-- `onChallengeSolved` logs only `token non-null: true|false`, and `onNavigationRequest` logs only the host.
+- `onNavigationRequest` logs only the host. The patch requires the example's own `onChallengeSolved` log, which prints only `token non-null: true|false`.
 - `main()` logs the [Wasm evidence](#wasm-evidence) line and mirrors allowlisted log lines into an on-screen `E2E: …` event history above the buttons.
 - An always-enabled `Probe` button calls `execute`, `reset`, and `destroy`, then logs `called: probe done`. Use it for calls before readiness and after destruction.
 - Constant switches control invisible mode, an invalid key, the language, and blocking all navigation. Change one with `python3 "<skill>/scripts/patch_example.py" set "<tmp>/snapshot/example/lib/main.dart" <switch> <value>`, then hot restart, or relaunch where hot restart is unavailable.

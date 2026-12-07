@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -39,7 +38,6 @@ final class CaptchaAdapterWidget extends StatelessWidget {
                 controller.recoverWebView(generation),
             onWebContentProcessDidTerminate: (_) =>
                 controller.recoverWebView(generation),
-            onWebViewCreated: controller.attachWebViewController,
             onPermissionRequest: (_, __) async {
               return PermissionResponse(
                 resources: const [],
@@ -49,9 +47,7 @@ final class CaptchaAdapterWidget extends StatelessWidget {
             shouldOverrideUrlLoading: (_, action) async {
               return controller.decideNavigation(action);
             },
-            onConsoleMessage: (_, message) {
-              if (kDebugMode) debugPrint('YSC console message: $message');
-            },
+            onWebViewCreated: controller.attachWebViewController,
           ),
         ),
         if (loadingIndicator != null)

@@ -772,29 +772,87 @@ void main() {
     });
 
     group('WebView configuration', () {
-      for (final (description, config, baseUrl) in [
+      Widget wrap(Widget child) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: child,
+          );
+
+      testWidgets(
+        'asserts invalid native viewport scales when the widget is mounted',
+        (tester) async {
+          await tester.pumpWidget(
+            wrap(
+              captchaWidget(
+                config: const CaptchaConfig(
+                  clientKey: 'client-key',
+                  initialScale: 20.0,
+                ),
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isA<AssertionError>());
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      for (final (description, argument, config, baseUrl) in [
         (
-          'viewport scales',
-          const CaptchaConfig(clientKey: 'client-key', initialScale: 20.0),
+          'an empty client key',
+          'clientKey',
+          const CaptchaConfig(clientKey: ''),
           null,
         ),
         (
-          'base URL',
+          'a blank client key',
+          'clientKey',
+          const CaptchaConfig(clientKey: ' \t\n'),
+          null,
+        ),
+        (
+          'an invalid native base URL',
+          'baseUrl',
           const CaptchaConfig(clientKey: 'client-key'),
           'captcha.example',
         ),
       ]) {
+        final throwsArgumentError = isA<ArgumentError>().having(
+          (e) => e.name,
+          'name',
+          argument,
+        );
+
         testWidgets(
-          'asserts invalid native $description when the widget is mounted',
+          'rejects $description when the widget is mounted',
           (tester) async {
             await tester.pumpWidget(
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: captchaWidget(config: config, baseUrl: baseUrl),
-              ),
+              wrap(captchaWidget(config: config, baseUrl: baseUrl)),
             );
 
-            expect(tester.takeException(), isA<AssertionError>());
+            expect(tester.takeException(), throwsArgumentError);
+            expect(find.byType(InAppWebView), findsNothing);
+
+            await tester.pumpWidget(const SizedBox.shrink());
+            expect(tester.takeException(), isNull);
+          },
+        );
+
+        testWidgets(
+          'rejects $description when the widget is updated',
+          (tester) async {
+            await tester.pumpWidget(
+              wrap(captchaWidget(config: createConfig())),
+            );
+            expect(find.byType(InAppWebView), findsOneWidget);
+
+            await tester.pumpWidget(
+              wrap(captchaWidget(config: config, baseUrl: baseUrl)),
+            );
+
+            expect(tester.takeException(), throwsArgumentError);
+            expect(find.byType(InAppWebView), findsNothing);
 
             await tester.pumpWidget(const SizedBox.shrink());
             expect(tester.takeException(), isNull);
@@ -802,14 +860,59 @@ void main() {
         );
       }
 
-      testWidgets('uses about:blank when no base URL is provided',
-          (tester) async {
-        await pumpCaptcha(tester, config: createConfig());
+      testWidgets(
+        'detaches the previous controller when an update is rejected',
+        (tester) async {
+          final previous = CaptchaController();
+          final replacement = CaptchaController();
+          var previousCallbackCalls = 0;
+          var replacementCallbackCalls = 0;
+          addTearDown(previous.dispose);
+          addTearDown(replacement.dispose);
 
-        final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
+          final webView = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            controller: previous,
+            onChallengeSolved: (_) => previousCallbackCalls++,
+          );
+          webView.emit(CaptchaEvent.captchaReady.name, []);
+          expect(previous.isReady.value, isTrue);
 
-        expect(webView.platform.params.initialData?.baseUrl, isNull);
-      });
+          await tester.pumpWidget(
+            wrap(
+              captchaWidget(
+                config: const CaptchaConfig(clientKey: ''),
+                controller: replacement,
+                onChallengeSolved: (_) => replacementCallbackCalls++,
+              ),
+            ),
+          );
+          expect(tester.takeException(), isA<ArgumentError>());
+          expect(previous.isReady.value, isFalse);
+
+          webView.emit(CaptchaEvent.challengeSolved.name, ['token']);
+          expect(previousCallbackCalls, 0);
+          expect(replacementCallbackCalls, 0);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          expect(tester.takeException(), isNull);
+          expect(previous.isReady.value, isFalse);
+          expect(replacement.isReady.value, isFalse);
+        },
+      );
+
+      testWidgets(
+        'uses about:blank when no base URL is provided',
+        (tester) async {
+          await pumpCaptcha(tester, config: createConfig());
+
+          final webView =
+              tester.widget<InAppWebView>(find.byType(InAppWebView));
+
+          expect(webView.platform.params.initialData?.baseUrl, isNull);
+        },
+      );
 
       testWidgets('uses the configured base URL', (tester) async {
         await pumpCaptcha(
@@ -872,30 +975,34 @@ void main() {
         expect(policy, equals(NavigationActionPolicy.CANCEL));
       });
 
-      testWidgets('uses the navigation callback decision and URL',
-          (tester) async {
-        String? requestedUrl;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onNavigationRequest: (url) {
-            requestedUrl = url;
-            return false;
-          },
-        );
+      testWidgets(
+        'uses the navigation callback decision and URL',
+        (tester) async {
+          String? requestedUrl;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onNavigationRequest: (url) {
+              requestedUrl = url;
+              return false;
+            },
+          );
 
-        final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
-        final policy = await webView.platform.params.shouldOverrideUrlLoading!(
-          InAppWebViewController.fromPlatform(platform: webViewController),
-          NavigationAction(
-            request: URLRequest(url: WebUri('https://captcha.example/path')),
-            isForMainFrame: true,
-          ),
-        );
+          final webView =
+              tester.widget<InAppWebView>(find.byType(InAppWebView));
+          final policy =
+              await webView.platform.params.shouldOverrideUrlLoading!(
+            InAppWebViewController.fromPlatform(platform: webViewController),
+            NavigationAction(
+              request: URLRequest(url: WebUri('https://captcha.example/path')),
+              isForMainFrame: true,
+            ),
+          );
 
-        expect(requestedUrl, equals('https://captcha.example/path'));
-        expect(policy, equals(NavigationActionPolicy.CANCEL));
-      });
+          expect(requestedUrl, equals('https://captcha.example/path'));
+          expect(policy, equals(NavigationActionPolicy.CANCEL));
+        },
+      );
 
       testWidgets(
         'always allows subframe and initial document navigations',
@@ -961,19 +1068,6 @@ void main() {
           expect(requestedUrls, equals(['https://example.com/other']));
         },
       );
-
-      testWidgets('accepts JavaScript console messages', (tester) async {
-        final webViewController =
-            await pumpCaptcha(tester, config: createConfig());
-
-        final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
-        webView.platform.params.onConsoleMessage!(
-          InAppWebViewController.fromPlatform(platform: webViewController),
-          ConsoleMessage(message: 'message'),
-        );
-
-        expect(tester.takeException(), isNull);
-      });
     });
 
     group('event wiring', () {

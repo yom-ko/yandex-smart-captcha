@@ -53,10 +53,16 @@ void main() {
       controller.dispose();
     });
 
-    test('asserts that the base URL is a valid HTTP(S) origin', () {
+    test('rejects a base URL that is not a valid HTTP(S) origin', () {
       expect(
         () => createController(baseUrl: 'captcha.example'),
-        throwsA(isA<AssertionError>()),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.name,
+            'name',
+            'baseUrl',
+          ),
+        ),
       );
     });
 

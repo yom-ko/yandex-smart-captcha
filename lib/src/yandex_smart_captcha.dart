@@ -142,9 +142,17 @@ class YandexSmartCaptcha extends StatefulWidget {
   final VoidCallback? onCaptchaReady;
 
   /// Called when the challenge popup becomes visible.
+  ///
+  /// SmartCaptcha does not guarantee that this callback is paired with
+  /// [onChallengeHidden]. For example, [onChallengeShown] may not be called
+  /// when the widget is tapped just after reset.
   final VoidCallback? onChallengeShown;
 
   /// Called when the challenge popup is hidden or dismissed.
+  ///
+  /// SmartCaptcha does not guarantee that this callback is paired with
+  /// [onChallengeShown]. For example, [onChallengeHidden] may not be called
+  /// after the challenge is successfully solved.
   final VoidCallback? onChallengeHidden;
 
   /// Called when the validation token expires after the challenge is successfully solved.
@@ -166,8 +174,9 @@ class YandexSmartCaptcha extends StatefulWidget {
   /// and the initial `about:blank` or [baseUrl] document are always allowed.
   ///
   /// An allowed request replaces SmartCaptcha with the new page, so
-  /// [CaptchaController.isReady] becomes `false`. To open a link outside
-  /// the app instead, use the `url_launcher` package and return `false`.
+  /// [CaptchaController.isReady] becomes `false`. On Android, the callback is
+  /// also called for each server redirect of an allowed request. To open a link
+  /// outside the app instead, use the `url_launcher` package and return `false`.
   ///
   /// Ignored on the web, where the browser controls navigation.
   final bool Function(String url)? onNavigationRequest;
@@ -175,9 +184,10 @@ class YandexSmartCaptcha extends StatefulWidget {
   /// An optional controller for programmatically interacting with the SmartCaptcha instance.
   final CaptchaController? controller;
 
-  /// An HTTP(S) base URL used by the native WebView as the document origin.
+  /// An HTTP(S) URL used by the native WebView as the document origin.
   ///
   /// Commonly used for domain validation and resolving origin policy issues.
+  ///
   /// Ignored on the web, where the browser's current origin is always used.
   final String? baseUrl;
 
@@ -231,13 +241,9 @@ class _YandexSmartCaptchaState extends State<YandexSmartCaptcha> {
     final controllerChanged = oldWidget.controller != widget.controller;
 
     if (configChanged) {
-      final newAdapterController = _createAdapterController();
-      final oldAdapterController = _adapterController;
-
-      oldWidget.controller?._detach(oldAdapterController);
-      oldAdapterController.dispose();
-
-      _adapterController = newAdapterController;
+      oldWidget.controller?._detach(_adapterController);
+      _adapterController.dispose();
+      _adapterController = _createAdapterController();
       widget.controller?._attach(_adapterController);
     } else if (controllerChanged) {
       oldWidget.controller?._detach(_adapterController);
@@ -266,12 +272,18 @@ class _YandexSmartCaptchaState extends State<YandexSmartCaptcha> {
     );
   }
 
-  CaptchaAdapterController _createAdapterController() =>
-      CaptchaAdapterController(
-        config: widget.config,
-        callbacks: _callbacks,
-        baseUrl: widget.baseUrl,
-      );
+  CaptchaAdapterController _createAdapterController() {
+    final clientKey = widget.config.clientKey;
+    if (clientKey.trim().isEmpty) {
+      throw ArgumentError.value(clientKey, 'clientKey', 'Must not be empty');
+    }
+
+    return CaptchaAdapterController(
+      config: widget.config,
+      callbacks: _callbacks,
+      baseUrl: widget.baseUrl,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => CaptchaAdapterWidget(

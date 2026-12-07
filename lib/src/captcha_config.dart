@@ -10,6 +10,9 @@ import 'yandex_smart_captcha.dart' show YandexSmartCaptcha;
 final class CaptchaConfig {
   /// The client-side key passed to SmartCaptcha.
   ///
+  /// Must not be empty or contain only whitespace;
+  /// otherwise, [YandexSmartCaptcha] throws an [ArgumentError].
+  ///
   /// Corresponding JavaScript parameter: `sitekey`.
   final String clientKey;
 
@@ -50,8 +53,8 @@ final class CaptchaConfig {
 
   /// Whether to enable a special mobile WebView optimization mode.
   ///
-  /// Improves challenge accuracy and rendering on mobile devices. This option
-  /// is ignored on the web, where the widget runs directly in the browser.
+  /// Improves challenge accuracy and rendering on mobile devices.
+  /// Ignored on the web, where the widget runs directly in the browser.
   ///
   /// Corresponding JavaScript parameter: `webview`.
   final bool useWebViewMode;

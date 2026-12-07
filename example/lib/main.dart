@@ -108,7 +108,9 @@ class _HomePageState extends State<HomePage> {
                   debugPrint('called: onChallengeHidden');
                 },
                 onChallengeSolved: (token) {
-                  debugPrint('called: onChallengeSolved with token: $token');
+                  debugPrint(
+                    'called: onChallengeSolved, token non-null: ${token != null}',
+                  );
                   _isSolved.value = token != null;
                 },
                 onTokenExpired: () {

@@ -32,10 +32,6 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     required this.callbacks,
     required this.baseUrl,
   })  : assert(
-          baseUrl == null || isValidBaseUrl(baseUrl),
-          'baseUrl must be an absolute HTTP(S) URL with a host',
-        ),
-        assert(
           config.initialScale >= 0.1 && config.initialScale <= 10.0,
           'initialScale must be between 0.1 and 10.0',
         ),
@@ -51,8 +47,13 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     initialData = InAppWebViewInitialData(
       data: _smartCaptcha.htmlData,
       baseUrl: switch (baseUrl) {
-        final url? => WebUri(url),
         null => null,
+        final url when isValidBaseUrl(url) => WebUri(url),
+        final url => throw ArgumentError.value(
+            url,
+            'baseUrl',
+            'Must be an absolute HTTP(S) URL with a host',
+          ),
       },
     );
   }
