@@ -156,13 +156,18 @@ class YandexSmartCaptcha extends StatefulWidget {
   /// Called when a JavaScript error occurs while loading or executing the SmartCaptcha script.
   final VoidCallback? onJavaScriptError;
 
-  /// Intercepts navigation requests inside the native WebView.
+  /// Intercepts main-frame navigations inside the native WebView.
   ///
   /// Return `true` to allow navigation, or `false` to block it.
+  /// When omitted, every such navigation is blocked.
   ///
-  /// Called only for main-frame navigations away from the SmartCaptcha document.
-  /// SmartCaptcha's own iframes and the initial `about:blank` or [baseUrl]
-  /// document are always allowed.
+  /// Called only for main-frame navigations away from the SmartCaptcha document,
+  /// such as the links in the widget's help menu. SmartCaptcha's own iframes
+  /// and the initial `about:blank` or [baseUrl] document are always allowed.
+  ///
+  /// An allowed request replaces SmartCaptcha with the new page, so
+  /// [CaptchaController.isReady] becomes `false`. To open a link outside
+  /// the app instead, use the `url_launcher` package and return `false`.
   ///
   /// Ignored on the web, where the browser controls navigation.
   final bool Function(String url)? onNavigationRequest;

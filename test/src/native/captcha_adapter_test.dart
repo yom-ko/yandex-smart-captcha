@@ -220,10 +220,7 @@ void main() {
           expect(html, contains('isNetworkErrorReported = true;'));
           expect(
             html,
-            contains(
-              'window.flutter_inappwebview.callHandler'
-              '("${CaptchaEvent.networkError.name}");',
-            ),
+            contains('emit("${CaptchaEvent.networkError.name}");'),
           );
           expect(
             html,
@@ -270,10 +267,7 @@ void main() {
           expect(html, contains('} catch (e) {'));
           expect(
             html,
-            contains(
-              'window.flutter_inappwebview.callHandler'
-              '("${CaptchaEvent.javaScriptError.name}");',
-            ),
+            contains('emit("${CaptchaEvent.javaScriptError.name}");'),
           );
         },
       );
@@ -284,18 +278,38 @@ void main() {
         expect(html, contains('function resultCallback(token)'));
         expect(
           html,
-          contains(
-            'window.flutter_inappwebview.callHandler'
-            '("${CaptchaEvent.challengeSolved.name}", token);',
-          ),
+          contains('emit("${CaptchaEvent.challengeSolved.name}", token);'),
         );
       });
 
       test('contains captchaReady event handler', () {
         final html = createCaptcha().htmlData;
 
-        expect(html, contains('window.flutter_inappwebview.callHandler('));
-        expect(html, contains('"${CaptchaEvent.captchaReady.name}"'));
+        expect(html, contains('emit("${CaptchaEvent.captchaReady.name}");'));
+      });
+
+      test('passes a per-document nonce as the first bridge argument', () {
+        final captcha = createCaptcha();
+        final html = captcha.htmlData;
+
+        expect(captcha.bridgeNonce, matches(RegExp(r'^[0-9a-f]{32}$')));
+        expect(captcha.bridgeNonce, isNot(createCaptcha().bridgeNonce));
+        expect(
+          html,
+          contains('const bridgeNonce = "${captcha.bridgeNonce}";'),
+        );
+        expect(
+          html,
+          contains(
+            'window.flutter_inappwebview.callHandler'
+            '(handlerName, bridgeNonce, ...args);',
+          ),
+        );
+        expect(
+          'window.flutter_inappwebview.callHandler('.allMatches(html),
+          hasLength(1),
+          reason: 'Every bridge call must go through emit()',
+        );
       });
 
       test('subscribes to exactly the native SmartCaptcha events', () {
@@ -323,10 +337,7 @@ void main() {
         );
         expect(html, contains('window.$widgetIdProp = widgetId;'));
 
-        expect(
-          html,
-          contains('window.flutter_inappwebview.callHandler(e.name)'),
-        );
+        expect(html, contains('emit(e.name);'));
         expect(html, contains('window.smartCaptcha.subscribe(widgetId, e.id'));
       });
     });
@@ -335,15 +346,25 @@ void main() {
   group('SmartCaptcha.callWidgetMethod', () {
     test('calls the method on the rendered widget', () {
       expect(
-        SmartCaptcha.callWidgetMethod('execute'),
+        createCaptcha().callWidgetMethod('execute'),
         contains('window.smartCaptcha.execute(window.$widgetIdProp)'),
       );
     });
 
     test('reports failures through the JavaScript error event', () {
+      final captcha = createCaptcha();
+      final source = captcha.callWidgetMethod('reset');
+
       expect(
-        SmartCaptcha.callWidgetMethod('reset'),
-        contains('callHandler("${CaptchaEvent.javaScriptError.name}")'),
+        source,
+        contains('const bridgeNonce = "${captcha.bridgeNonce}";'),
+      );
+      expect(
+        source,
+        contains(
+          'window.flutter_inappwebview.callHandler'
+          '("${CaptchaEvent.javaScriptError.name}", bridgeNonce);',
+        ),
       );
     });
   });

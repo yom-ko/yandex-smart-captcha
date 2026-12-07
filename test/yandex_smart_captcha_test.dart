@@ -118,6 +118,9 @@ void main() {
     return platformWidget.controller;
   }
 
+  Matcher callsWidgetMethod(String method) =>
+      contains('window.smartCaptcha.$method(window.$widgetIdProp);');
+
   group('$CaptchaController', () {
     test('does nothing before it is attached to a WebView', () async {
       final captchaController = CaptchaController();
@@ -141,7 +144,7 @@ void main() {
 
       expect(
         webViewController.evaluatedJavascriptSources,
-        equals([SmartCaptcha.callWidgetMethod('execute')]),
+        equals([callsWidgetMethod('execute')]),
       );
     });
 
@@ -159,7 +162,7 @@ void main() {
 
       expect(
         webViewController.evaluatedJavascriptSources,
-        equals([SmartCaptcha.callWidgetMethod('reset')]),
+        equals([callsWidgetMethod('reset')]),
       );
     });
 
@@ -177,7 +180,7 @@ void main() {
 
       expect(
         webViewController.evaluatedJavascriptSources,
-        equals([SmartCaptcha.callWidgetMethod('destroy')]),
+        equals([callsWidgetMethod('destroy')]),
       );
     });
 
@@ -214,7 +217,7 @@ void main() {
       await newController.execute();
       expect(
         replacementWebViewController.evaluatedJavascriptSources,
-        equals([SmartCaptcha.callWidgetMethod('execute')]),
+        equals([callsWidgetMethod('execute')]),
       );
     });
 
@@ -294,7 +297,7 @@ void main() {
         expect(oldWebViewController.evaluatedJavascriptSources, isEmpty);
         expect(
           replacementWebViewController.evaluatedJavascriptSources,
-          equals([SmartCaptcha.callWidgetMethod('execute')]),
+          equals([callsWidgetMethod('execute')]),
         );
       },
     );
@@ -853,7 +856,7 @@ void main() {
         expect(response?.resources, isEmpty);
       });
 
-      testWidgets('allows navigation by default', (tester) async {
+      testWidgets('blocks navigation by default', (tester) async {
         final webViewController =
             await pumpCaptcha(tester, config: createConfig());
 
@@ -866,7 +869,7 @@ void main() {
           ),
         );
 
-        expect(policy, equals(NavigationActionPolicy.ALLOW));
+        expect(policy, equals(NavigationActionPolicy.CANCEL));
       });
 
       testWidgets('uses the navigation callback decision and URL',

@@ -28,6 +28,20 @@ void main() {
       );
     }
 
+    PlatformInAppWebViewControllerFake attachWebView(
+      CaptchaAdapterController controller,
+    ) {
+      final wvController = PlatformInAppWebViewControllerFake()
+        ..bridgeNonce = bridgeNonceFrom(controller.initialData.data);
+      controller.attachWebViewController(
+        InAppWebViewController.fromPlatform(platform: wvController),
+      );
+      return wvController;
+    }
+
+    Matcher callsWidgetMethod(String method) =>
+        contains('window.smartCaptcha.$method(window.$widgetIdProp);');
+
     test('creates initial data with the configured document origin', () {
       final controller = createController(
         baseUrl: 'https://captcha.example',
@@ -123,10 +137,7 @@ void main() {
 
     test('delegates controller operations to the attached WebView', () async {
       final controller = createController();
-      final wvController = PlatformInAppWebViewControllerFake();
-      controller.attachWebViewController(
-        InAppWebViewController.fromPlatform(platform: wvController),
-      );
+      final wvController = attachWebView(controller);
       wvController.emit(CaptchaEvent.captchaReady.name);
 
       await controller.execute();
@@ -136,9 +147,9 @@ void main() {
       expect(
         wvController.evaluatedJavascriptSources,
         equals([
-          SmartCaptcha.callWidgetMethod('execute'),
-          SmartCaptcha.callWidgetMethod('reset'),
-          SmartCaptcha.callWidgetMethod('destroy'),
+          callsWidgetMethod('execute'),
+          callsWidgetMethod('reset'),
+          callsWidgetMethod('destroy'),
         ]),
       );
 
@@ -149,10 +160,7 @@ void main() {
       'does not allow controller operations before ready or after destroy',
       () async {
         final controller = createController();
-        final wvController = PlatformInAppWebViewControllerFake();
-        controller.attachWebViewController(
-          InAppWebViewController.fromPlatform(platform: wvController),
-        );
+        final wvController = attachWebView(controller);
 
         await controller.execute();
         await controller.reset();
@@ -170,7 +178,7 @@ void main() {
         expect(controller.isLoaded.value, isTrue);
         expect(
           wvController.evaluatedJavascriptSources,
-          equals([SmartCaptcha.callWidgetMethod('destroy')]),
+          equals([callsWidgetMethod('destroy')]),
         );
 
         await controller.execute();
@@ -180,7 +188,7 @@ void main() {
         expect(controller.isReady.value, isFalse);
         expect(
           wvController.evaluatedJavascriptSources,
-          equals([SmartCaptcha.callWidgetMethod('destroy')]),
+          equals([callsWidgetMethod('destroy')]),
         );
 
         controller.dispose();
@@ -207,10 +215,7 @@ void main() {
           onJavaScriptError: () => javaScriptErrorCalls++,
         ),
       );
-      final wvController = PlatformInAppWebViewControllerFake();
-      controller.attachWebViewController(
-        InAppWebViewController.fromPlatform(platform: wvController),
-      );
+      final wvController = attachWebView(controller);
 
       wvController.emit(CaptchaEvent.captchaReady.name);
       wvController.emit(CaptchaEvent.challengeShown.name);
@@ -242,11 +247,8 @@ void main() {
           onJavaScriptError: () => javaScriptErrorCalls++,
         ),
       );
-      final wvController = PlatformInAppWebViewControllerFake()
+      final wvController = attachWebView(controller)
         ..evaluateJavascriptError = StateError('evaluation failed');
-      controller.attachWebViewController(
-        InAppWebViewController.fromPlatform(platform: wvController),
-      );
       wvController.emit(CaptchaEvent.captchaReady.name);
 
       await controller.execute();
@@ -261,10 +263,7 @@ void main() {
 
     test('does not touch state when disposed during destroy', () async {
       final controller = createController();
-      final wvController = PlatformInAppWebViewControllerFake();
-      controller.attachWebViewController(
-        InAppWebViewController.fromPlatform(platform: wvController),
-      );
+      final wvController = attachWebView(controller);
       wvController.emit(CaptchaEvent.captchaReady.name);
 
       final pending = controller.destroy();
@@ -313,6 +312,68 @@ void main() {
       controller.dispose();
     });
 
+    test(
+      'stops being ready when the host allows leaving the document',
+      () async {
+        final controller = createController(
+          callbacks: CaptchaAdapterCallbacks(
+            onChallengeSolved: (_) {},
+            onNavigationRequest: (_) => true,
+          ),
+        );
+        final wvController = attachWebView(controller);
+        wvController.emit(CaptchaEvent.captchaReady.name);
+
+        expect(
+          controller.decideNavigation(
+            NavigationAction(
+              request: URLRequest(url: WebUri('https://yandex.com/legal')),
+              isForMainFrame: true,
+            ),
+          ),
+          NavigationActionPolicy.ALLOW,
+        );
+        expect(controller.isReady.value, isFalse);
+
+        await controller.execute();
+        expect(wvController.evaluatedJavascriptSources, isEmpty);
+
+        controller.dispose();
+      },
+    );
+
+    test('ignores bridge calls without the document nonce', () {
+      final solvedTokens = <String?>[];
+      var readyCalls = 0;
+      final controller = createController(
+        callbacks: CaptchaAdapterCallbacks(
+          onChallengeSolved: solvedTokens.add,
+          onCaptchaReady: () => readyCalls++,
+        ),
+      );
+      final wvController = attachWebView(controller);
+
+      wvController.emitUntrusted(CaptchaEvent.captchaReady.name);
+      wvController.emitUntrusted(CaptchaEvent.captchaReady.name, ['forged']);
+      wvController.emitUntrusted(CaptchaEvent.challengeSolved.name, ['forged']);
+      wvController.emitUntrusted(
+        CaptchaEvent.challengeSolved.name,
+        ['forged', 'token'],
+      );
+
+      expect(readyCalls, isZero);
+      expect(solvedTokens, isEmpty);
+      expect(controller.isReady.value, isFalse);
+
+      wvController.emitUntrusted(
+        CaptchaEvent.challengeSolved.name,
+        [wvController.bridgeNonce, 'token'],
+      );
+      expect(solvedTokens, equals(['token']));
+
+      controller.dispose();
+    });
+
     test('controller operations are safe before WebView attachment', () async {
       final controller = createController();
 
@@ -331,11 +392,7 @@ void main() {
           onCaptchaReady: () => readyCalls++,
         ),
       );
-      final wvController = PlatformInAppWebViewControllerFake();
-
-      controller.attachWebViewController(
-        InAppWebViewController.fromPlatform(platform: wvController),
-      );
+      final wvController = attachWebView(controller);
       controller.dispose();
       controller.dispose();
       wvController.emit(CaptchaEvent.captchaReady.name);

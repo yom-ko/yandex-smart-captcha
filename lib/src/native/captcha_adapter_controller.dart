@@ -12,8 +12,9 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
   final CaptchaAdapterCallbacks callbacks;
   final String? baseUrl;
 
-  late final InAppWebViewInitialData initialData;
+  final SmartCaptcha _smartCaptcha;
   InAppWebViewController? _webViewController;
+  late final InAppWebViewInitialData initialData;
 
   bool _isDisposed = false;
 
@@ -46,10 +47,15 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
           config.maximumScale >= config.initialScale,
           'maximumScale must be greater than or equal to initialScale',
         ),
-        initialData = InAppWebViewInitialData(
-          data: SmartCaptcha(config).htmlData,
-          baseUrl: baseUrl != null ? WebUri(baseUrl) : null,
-        );
+        _smartCaptcha = SmartCaptcha(config) {
+    initialData = InAppWebViewInitialData(
+      data: _smartCaptcha.htmlData,
+      baseUrl: switch (baseUrl) {
+        final url? => WebUri(url),
+        null => null,
+      },
+    );
+  }
 
   void attachWebViewController(InAppWebViewController controller) {
     if (_isDisposed) return;
@@ -64,7 +70,8 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
         handlerName: event.name,
         callback: (args) {
           if (generation != _webViewGeneration.value) return;
-          _handleEvent(event, args);
+          if (args.firstOrNull != _smartCaptcha.bridgeNonce) return;
+          _handleEvent(event, args.sublist(1));
         },
       );
     }
@@ -113,10 +120,11 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
       return NavigationActionPolicy.ALLOW;
     }
 
-    final isAllowed = callbacks.onNavigationRequest?.call(url) ?? true;
-    return isAllowed
-        ? NavigationActionPolicy.ALLOW
-        : NavigationActionPolicy.CANCEL;
+    final isAllowed = callbacks.onNavigationRequest?.call(url) ?? false;
+    if (!isAllowed) return NavigationActionPolicy.CANCEL;
+
+    if (!_isDisposed) _isReady.value = false;
+    return NavigationActionPolicy.ALLOW;
   }
 
   Future<void> _callWidgetMethod(String method) async {
@@ -124,7 +132,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     if (_isDisposed || webViewController == null || !isReady.value) return;
     try {
       await webViewController.evaluateJavascript(
-        source: SmartCaptcha.callWidgetMethod(method),
+        source: _smartCaptcha.callWidgetMethod(method),
       );
     } catch (_) {
       if (!_isDisposed) callbacks.onJavaScriptError?.call();

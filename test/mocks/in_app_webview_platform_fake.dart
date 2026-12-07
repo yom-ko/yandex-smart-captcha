@@ -1,6 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+/// Extracts the bridge nonce that the generated SmartCaptcha [html] passes as
+/// the first argument of every bridge call.
+String? bridgeNonceFrom(String? html) =>
+    RegExp(r'const bridgeNonce = "(\w+)";').firstMatch(html ?? '')?.group(1);
+
 /// A fake [PlatformInAppWebViewController] that records JavaScript handler
 /// registrations and evaluated JavaScript sources, allowing tests to
 /// simulate WebView events without a native `flutter_inappwebview`
@@ -20,10 +25,25 @@ class PlatformInAppWebViewControllerFake
   /// When set, [evaluateJavascript] throws this error after recording the source.
   Object? evaluateJavascriptError;
 
-  /// Simulates the WebView invoking the handler previously registered for
-  /// [handlerName] (as if `window.flutter_inappwebview.callHandler` was
-  /// called from JavaScript) with the given [args].
+  /// The nonce that the loaded SmartCaptcha page passes as the first argument
+  /// of every bridge call. [PlatformInAppWebViewWidgetFake] sets it from the
+  /// WebView's initial HTML.
+  String? bridgeNonce;
+
+  /// Simulates the loaded SmartCaptcha page invoking the handler previously
+  /// registered for [handlerName] through its bridge helper, which prepends
+  /// [bridgeNonce] (if set) to the given [args].
   dynamic emit(String handlerName, [List<dynamic> args = const []]) {
+    return emitUntrusted(handlerName, [
+      if (bridgeNonce case final nonce?) nonce,
+      ...args,
+    ]);
+  }
+
+  /// Simulates any document or frame invoking the handler previously
+  /// registered for [handlerName] by calling
+  /// `window.flutter_inappwebview.callHandler` directly with the given [args].
+  dynamic emitUntrusted(String handlerName, [List<dynamic> args = const []]) {
     return _handlers[handlerName]?.call(args);
   }
 
@@ -55,6 +75,7 @@ class PlatformInAppWebViewWidgetFake extends PlatformInAppWebViewWidget {
   final controller = PlatformInAppWebViewControllerFake();
 
   PlatformInAppWebViewWidgetFake(super.params) : super.implementation() {
+    controller.bridgeNonce = bridgeNonceFrom(params.initialData?.data);
     Future.microtask(() {
       params.onWebViewCreated?.call(
         InAppWebViewController.fromPlatform(platform: controller),

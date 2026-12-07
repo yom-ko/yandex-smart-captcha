@@ -17,11 +17,16 @@ class PlatformInAppWebViewControllerFake
   /// The JavaScript sources passed to [evaluateJavascript], in call order.
   final List<String> evaluatedJavascriptSources = [];
 
-  /// Simulates the WebView invoking the handler previously registered for
-  /// [handlerName] (as if `window.flutter_inappwebview.callHandler` was
-  /// called from JavaScript) with the given [args].
+  /// The nonce that the loaded SmartCaptcha page passes as the first argument
+  /// of every bridge call. [PlatformInAppWebViewWidgetFake] sets it from the
+  /// WebView's initial HTML.
+  String? bridgeNonce;
+
+  /// Simulates the loaded SmartCaptcha page invoking the handler previously
+  /// registered for [handlerName] through its bridge helper, which prepends
+  /// [bridgeNonce] (if set) to the given [args].
   dynamic emit(String handlerName, [List<dynamic> args = const []]) {
-    return _handlers[handlerName]?.call(args);
+    return _handlers[handlerName]?.call([?bridgeNonce, ...args]);
   }
 
   @override
@@ -51,6 +56,9 @@ class PlatformInAppWebViewWidgetFake extends PlatformInAppWebViewWidget {
   final controller = PlatformInAppWebViewControllerFake();
 
   PlatformInAppWebViewWidgetFake(super.params) : super.implementation() {
+    controller.bridgeNonce = RegExp(
+      r'const bridgeNonce = "(\w+)";',
+    ).firstMatch(params.initialData?.data ?? '')?.group(1);
     Future.microtask(() {
       params.onWebViewCreated?.call(
         InAppWebViewController.fromPlatform(platform: controller),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import '../captcha_config.dart';
 import '../captcha_event.dart';
@@ -6,6 +7,7 @@ import '../captcha_event.dart';
 const widgetIdProp = 'yscWidgetId';
 
 final class SmartCaptcha {
+  final String bridgeNonce = _generateBridgeNonce();
   late final String htmlData;
 
   SmartCaptcha(CaptchaConfig config) {
@@ -31,6 +33,7 @@ final class SmartCaptcha {
     final safeClientKey = _encodeJsString(clientKey);
     final safeLanguage = _encodeJsString(language.name);
     final safeBadgePosition = _encodeJsString(badgePosition.id);
+    final safeBridgeNonce = _encodeJsString(bridgeNonce);
 
     final eventsJson = jsonEncode(
       CaptchaEvent.values
@@ -49,6 +52,13 @@ final class SmartCaptcha {
     <script>
       let isNetworkErrorReported = false;
 
+      const emit = (function () {
+        const bridgeNonce = $safeBridgeNonce;
+        return function (handlerName, ...args) {
+          return window.flutter_inappwebview.callHandler(handlerName, bridgeNonce, ...args);
+        };
+      })();
+
       function isHandlerReady() {
         return (
           typeof window.flutter_inappwebview !== "undefined" &&
@@ -61,7 +71,7 @@ final class SmartCaptcha {
 
         if (isHandlerReady()) {
           isNetworkErrorReported = true;
-          window.flutter_inappwebview.callHandler("${CaptchaEvent.networkError.name}");
+          emit("${CaptchaEvent.networkError.name}");
         } else {
           window.addEventListener("flutterInAppWebViewPlatformReady", reportNetworkError, { once: true });
         }
@@ -74,7 +84,7 @@ final class SmartCaptcha {
         }
 
         function resultCallback(token) {
-          window.flutter_inappwebview.callHandler("${CaptchaEvent.challengeSolved.name}", token);
+          emit("${CaptchaEvent.challengeSolved.name}", token);
         }
 
         try {
@@ -93,13 +103,13 @@ final class SmartCaptcha {
           const events = $eventsJson;
           events.forEach(function (e) {
             window.smartCaptcha.subscribe(widgetId, e.id, function () {
-              window.flutter_inappwebview.callHandler(e.name);
+              emit(e.name);
             });
           });
 
-          window.flutter_inappwebview.callHandler("${CaptchaEvent.captchaReady.name}");
+          emit("${CaptchaEvent.captchaReady.name}");
         } catch (e) {
-          window.flutter_inappwebview.callHandler("${CaptchaEvent.javaScriptError.name}");
+          emit("${CaptchaEvent.javaScriptError.name}");
           return;
         }
       }
@@ -130,11 +140,12 @@ final class SmartCaptcha {
 ''';
   }
 
-  static String callWidgetMethod(String method) => '''
+  String callWidgetMethod(String method) => '''
 try {
   window.smartCaptcha.$method(window.$widgetIdProp);
 } catch (e) {
-  window.flutter_inappwebview.callHandler("${CaptchaEvent.javaScriptError.name}");
+  const bridgeNonce = ${_encodeJsString(bridgeNonce)};
+  window.flutter_inappwebview.callHandler("${CaptchaEvent.javaScriptError.name}", bridgeNonce);
 }''';
 
   static String _encodeJsString(String value) => jsonEncode(value)
@@ -143,4 +154,12 @@ try {
       .replaceAll('&', r'\u0026')
       .replaceAll('\u2028', r'\u2028')
       .replaceAll('\u2029', r'\u2029');
+
+  static String _generateBridgeNonce() {
+    final random = Random.secure();
+    return List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
 }
