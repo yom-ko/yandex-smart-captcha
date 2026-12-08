@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:yandex_smart_captcha/yandex_smart_captcha.dart';
 
 // Find your key in the Yandex Cloud console.
@@ -67,6 +71,32 @@ class _HomePageState extends State<HomePage> {
     _isSolved.value = false;
   }
 
+  bool _onNavigationRequest(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri != null &&
+        uri.host.isNotEmpty &&
+        (uri.isScheme('http') || uri.isScheme('https'))) {
+      unawaited(_openExternalLink(uri));
+    } else {
+      debugPrint('Blocked an invalid or non-HTTP(S) SmartCaptcha link.');
+    }
+
+    return false;
+  }
+
+  Future<void> _openExternalLink(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException catch (error) {
+      debugPrint('Could not open the SmartCaptcha link: ${error.code}');
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open the link in a browser.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -87,17 +117,10 @@ class _HomePageState extends State<HomePage> {
                     const Center(
                       child: SizedBox.square(
                         dimension: 50,
-                        child: CircularProgressIndicator(),
+                        child: CircularProgressIndicator(color: Colors.yellow),
                       ),
                     ),
-                onNavigationRequest: (url) {
-                  debugPrint('called: onNavigationRequest: $url');
-                  // Block navigation when clicking Yandex Cloud links.
-                  return !url.contains('yandex.cloud');
-                  // To open URLs outside the app instead,
-                  // use the `url_launcher` package
-                  // and return `false`.
-                },
+                onNavigationRequest: _onNavigationRequest,
                 onCaptchaReady: () {
                   debugPrint('called: onCaptchaReady');
                 },

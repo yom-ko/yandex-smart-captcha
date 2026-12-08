@@ -2,17 +2,119 @@
 library;
 
 import 'package:example/main.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:yandex_smart_captcha/yandex_smart_captcha.dart';
 
 import 'in_app_webview_platform_fake.dart';
 
+class _UrlLauncherFake extends UrlLauncherPlatform {
+  final requests = <(String, PreferredLaunchMode)>[];
+  bool result = true;
+  PlatformException? error;
+
+  @override
+  Null get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    requests.add((url, options.mode));
+    final failure = error;
+    if (failure != null) throw failure;
+    return result;
+  }
+}
+
 void main() {
+  late _UrlLauncherFake launcher;
+
   setUpAll(() {
     InAppWebViewPlatform.instance = InAppWebViewPlatformFake();
   });
+
+  setUp(() {
+    final original = UrlLauncherPlatform.instance;
+    launcher = _UrlLauncherFake();
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = original);
+  });
+
+  const privacyNotice = 'https://yandex.com/legal/smartcaptcha_notice/';
+
+  testWidgets('opens SmartCaptcha links without leaving the WebView', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const App());
+    final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
+    final platform = webView.platform as PlatformInAppWebViewWidgetFake;
+    final controller = platform.controller..emit('captchaReady');
+    await tester.pump();
+
+    final policy = await platform.params.shouldOverrideUrlLoading!(
+      InAppWebViewController.fromPlatform(platform: controller),
+      NavigationAction(
+        request: URLRequest(url: WebUri(privacyNotice)),
+        isForMainFrame: true,
+      ),
+    );
+
+    expect(policy, NavigationActionPolicy.CANCEL);
+    expect(launcher.requests, [
+      (privacyNotice, PreferredLaunchMode.externalApplication),
+    ]);
+
+    final captcha = tester.widget<YandexSmartCaptcha>(
+      find.byType(YandexSmartCaptcha),
+    );
+    expect(captcha.controller!.isReady.value, isTrue);
+  });
+
+  testWidgets('blocks unsupported and malformed links without launching', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const App());
+    final navigate = tester
+        .widget<YandexSmartCaptcha>(find.byType(YandexSmartCaptcha))
+        .onNavigationRequest!;
+
+    for (final url in [
+      'tel:123',
+      '/relative',
+      'https://',
+      'https://[invalid',
+    ]) {
+      expect(navigate(url), isFalse, reason: url);
+    }
+    expect(launcher.requests, isEmpty);
+  });
+
+  for (final throwsPlatformException in [false, true]) {
+    testWidgets(
+      'keeps the captcha in place and reports a ${throwsPlatformException ? 'platform error' : 'declined launch'}',
+      (tester) async {
+        launcher.result = false;
+        if (throwsPlatformException) {
+          launcher.error = PlatformException(code: 'launch_failed');
+        }
+        await tester.pumpWidget(const App());
+        final captcha = tester.widget<YandexSmartCaptcha>(
+          find.byType(YandexSmartCaptcha),
+        );
+
+        expect(captcha.onNavigationRequest!(privacyNotice), isFalse);
+        await tester.pump();
+
+        expect(
+          find.text('Could not open the link in a browser.'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('buttons wrap without overflowing on a narrow screen', (
     tester,

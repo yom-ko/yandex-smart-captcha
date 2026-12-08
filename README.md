@@ -93,6 +93,8 @@ Flutter-level UI customization, callbacks, and an optional controller.
 | `controller`           |          | `null`  | A controller for programmatically interacting with the SmartCaptcha instance.                           |
 | `baseUrl`*             |          | `null`  | An absolute HTTP(S) URL used for domain validation and resolving origin policy issues.                  |
 
+To let users open links such as Privacy Notice without replacing the captcha on Android and iOS, launch `onNavigationRequest` URLs externally and return `false` to cancel WebView navigation. See the [example](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart).
+
 ### CaptchaController properties and methods
 
 Access to SmartCaptcha's readiness state and imperative operations.
