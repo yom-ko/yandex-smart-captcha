@@ -128,6 +128,95 @@ void main() {
       await captchaController.execute();
       await captchaController.reset();
       await captchaController.destroy();
+      captchaController.reload();
+    });
+
+    testWidgets('reload loads SmartCaptcha again after a network error',
+        (tester) async {
+      var readyCalls = 0;
+      final captchaController = CaptchaController();
+      final oldWebViewController = await pumpCaptcha(
+        tester,
+        config: createConfig(),
+        controller: captchaController,
+        loadingIndicator: const Text('Loading'),
+        onCaptchaReady: () => readyCalls++,
+      );
+      oldWebViewController.emit(CaptchaEvent.networkError.name);
+      await tester.pump();
+      expect(find.text('Loading'), findsNothing);
+
+      captchaController.reload();
+      await tester.pump();
+
+      final newWebViewController = (tester
+              .widget<InAppWebView>(find.byType(InAppWebView))
+              .platform as PlatformInAppWebViewWidgetFake)
+          .controller;
+      expect(newWebViewController, isNot(same(oldWebViewController)));
+      expect(find.text('Loading'), findsOneWidget);
+
+      oldWebViewController.emit(CaptchaEvent.captchaReady.name);
+      expect(readyCalls, isZero);
+      expect(captchaController.isReady.value, isFalse);
+
+      newWebViewController.emit(CaptchaEvent.captchaReady.name);
+      await tester.pump();
+
+      expect(readyCalls, equals(1));
+      expect(captchaController.isReady.value, isTrue);
+      expect(find.text('Loading'), findsNothing);
+      await captchaController.execute();
+      expect(oldWebViewController.evaluatedJavascriptSources, isEmpty);
+      expect(
+        newWebViewController.evaluatedJavascriptSources.single,
+        callsWidgetMethod('execute'),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      captchaController.dispose();
+    });
+
+    testWidgets('reload restores SmartCaptcha after destroy', (tester) async {
+      final captchaController = CaptchaController();
+      final webViewController = await pumpCaptcha(
+        tester,
+        config: createConfig(),
+        controller: captchaController,
+      );
+      webViewController.emit(CaptchaEvent.captchaReady.name);
+      await captchaController.destroy();
+      expect(captchaController.isReady.value, isFalse);
+
+      captchaController.reload();
+      await tester.pump();
+      (tester.widget<InAppWebView>(find.byType(InAppWebView)).platform
+              as PlatformInAppWebViewWidgetFake)
+          .controller
+          .emit(CaptchaEvent.captchaReady.name);
+
+      expect(captchaController.isReady.value, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      captchaController.dispose();
+    });
+
+    testWidgets('reload has no effect after the widget is removed',
+        (tester) async {
+      final captchaController = CaptchaController();
+      await pumpCaptcha(
+        tester,
+        config: createConfig(),
+        controller: captchaController,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      captchaController.reload();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(captchaController.isReady.value, isFalse);
+      captchaController.dispose();
     });
 
     testWidgets('execute runs SmartCaptcha execute script', (tester) async {

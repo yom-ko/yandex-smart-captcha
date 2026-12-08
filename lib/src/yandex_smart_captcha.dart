@@ -15,6 +15,7 @@ import 'native/captcha_adapter_widget.dart'
 /// by exposing its imperative methods.
 final class CaptchaController {
   CaptchaPlatformController? _platformController;
+  VoidCallback? _reload;
   bool _isDisposed = false;
   bool _isSyncScheduled = false;
 
@@ -24,9 +25,9 @@ final class CaptchaController {
   ///
   /// Becomes `true` when [YandexSmartCaptcha.onCaptchaReady] is invoked.
   /// Is `false` before the controller is attached to a widget, after [destroy]
-  /// is called, and once the widget is disposed or recreated. On native platforms,
-  /// it also becomes `false` while SmartCaptcha is reloaded after the WebView's
-  /// web content process is lost.
+  /// is called, while SmartCaptcha is reloaded by [reload], and once the widget
+  /// is disposed or recreated. On native platforms, it also becomes `false` while
+  /// SmartCaptcha is reloaded after the WebView's web content process is lost.
   ValueListenable<bool> get isReady => _isReady;
 
   /// Creates a controller for [YandexSmartCaptcha].
@@ -54,11 +55,24 @@ final class CaptchaController {
   ///
   /// This method should be called after [YandexSmartCaptcha.onCaptchaReady] has been invoked.
   /// Calling [execute] or otherwise interacting with the controller after calling this method
-  /// will have no effect.
+  /// will have no effect until [reload] is called.
   ///
   /// See https://yandex.cloud/en/docs/smartcaptcha/concepts/widget-methods#destroy
   Future<void> destroy() async {
     await _platformController?.destroy();
+  }
+
+  /// Reloads SmartCaptcha from scratch in its initial state.
+  ///
+  /// Use it to retry after [YandexSmartCaptcha.onNetworkError] or
+  /// [YandexSmartCaptcha.onJavaScriptError], or to restore SmartCaptcha after
+  /// [destroy]. The current SmartCaptcha widget is discarded together with its
+  /// state, and the script is loaded again if it isn't available yet.
+  ///
+  /// [isReady] stays `false` until [YandexSmartCaptcha.onCaptchaReady] is
+  /// invoked again. Has no effect when the controller is not attached.
+  void reload() {
+    _reload?.call();
   }
 
   /// Releases the resources held by this controller.
@@ -72,12 +86,14 @@ final class CaptchaController {
 
     _platformController?.isReady.removeListener(_syncReady);
     _platformController = null;
+    _reload = null;
     _isReady.dispose();
   }
 
-  void _attach(CaptchaPlatformController controller) {
+  void _attach(CaptchaPlatformController controller, VoidCallback reload) {
     _platformController?.isReady.removeListener(_syncReady);
     _platformController = controller;
+    _reload = reload;
     controller.isReady.addListener(_syncReady);
     _syncReady();
   }
@@ -86,6 +102,7 @@ final class CaptchaController {
     if (identical(_platformController, controller)) {
       controller.isReady.removeListener(_syncReady);
       _platformController = null;
+      _reload = null;
       _syncReady();
     }
   }
@@ -159,9 +176,14 @@ class YandexSmartCaptcha extends StatefulWidget {
   final VoidCallback? onTokenExpired;
 
   /// Called when a network error occurs while loading or executing the SmartCaptcha script.
+  ///
+  /// SmartCaptcha does not retry by itself. Call [CaptchaController.reload]
+  /// to load it again, for example, once the connection is restored.
   final VoidCallback? onNetworkError;
 
   /// Called when a JavaScript error occurs while loading or executing the SmartCaptcha script.
+  ///
+  /// Call [CaptchaController.reload] to load SmartCaptcha again.
   final VoidCallback? onJavaScriptError;
 
   /// Intercepts main-frame navigations inside the native WebView.
@@ -227,7 +249,7 @@ class _YandexSmartCaptchaState extends State<YandexSmartCaptcha> {
     _syncCallbacks();
 
     _adapterController = _createAdapterController();
-    widget.controller?._attach(_adapterController);
+    widget.controller?._attach(_adapterController, _reload);
   }
 
   @override
@@ -241,14 +263,23 @@ class _YandexSmartCaptchaState extends State<YandexSmartCaptcha> {
     final controllerChanged = oldWidget.controller != widget.controller;
 
     if (configChanged) {
-      oldWidget.controller?._detach(_adapterController);
-      _adapterController.dispose();
-      _adapterController = _createAdapterController();
-      widget.controller?._attach(_adapterController);
+      _recreateAdapterController(oldWidget.controller);
     } else if (controllerChanged) {
       oldWidget.controller?._detach(_adapterController);
-      widget.controller?._attach(_adapterController);
+      widget.controller?._attach(_adapterController, _reload);
     }
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    setState(() => _recreateAdapterController(widget.controller));
+  }
+
+  void _recreateAdapterController(CaptchaController? oldController) {
+    oldController?._detach(_adapterController);
+    _adapterController.dispose();
+    _adapterController = _createAdapterController();
+    widget.controller?._attach(_adapterController, _reload);
   }
 
   @override

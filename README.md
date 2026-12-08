@@ -25,7 +25,7 @@ YandexSmartCaptcha(
 )
 ```
 
-In most cases, you only need the `YandexSmartCaptcha` and `CaptchaConfig` classes. `CaptchaController` is optional and useful when you need to trigger validation, reset the widget, or destroy it programmatically.
+In most cases, you only need the `YandexSmartCaptcha` and `CaptchaConfig` classes. `CaptchaController` is optional and useful when you need to trigger validation, reset, or reload the widget programmatically.
 
 * On mobile, the parent widget of `YandexSmartCaptcha` should provide enough vertical space to accommodate both the "I'm not a robot" block and the challenge popup, as they are rendered within a single WebView.
 * On the web, the parent widget only needs to provide enough space for the "I'm not a robot" block (around 118px high and at least 300px wide), because Yandex fully controls the challenge popup.
@@ -105,6 +105,7 @@ Access to SmartCaptcha's readiness state and imperative operations.
 | `execute()` | Starts user validation in invisible mode.                                            |
 | `reset()`   | Resets the SmartCaptcha widget to its initial state.                                 |
 | `destroy()` | Removes the SmartCaptcha HTML widget and its associated event listeners.             |
+| `reload()`  | Reloads SmartCaptcha from scratch, e.g., to retry after an error.                    |
 | `dispose()` | Releases the controller's resources.                                                 |
 
 The same members are available on all supported platforms.

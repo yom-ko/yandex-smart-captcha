@@ -369,6 +369,33 @@ void main() {
   );
 
   testWidgets(
+    'renders in a replacement controller after the script failed to load',
+    (tester) async {
+      final failedController = _createController();
+      addTearDown(failedController.dispose);
+      failedController.attachContainer(_createContainer());
+      document
+          .querySelector(_captchaScriptSelector)!
+          .dispatchEvent(Event('error'));
+      await tester.pump();
+      failedController.dispose();
+
+      var renderCalls = 0;
+      final controller = _createController();
+      addTearDown(controller.dispose);
+      controller.attachContainer(_createContainer());
+      _installReadySmartCaptcha(onRender: (_) => renderCalls++);
+      document
+          .querySelector(_captchaScriptSelector)!
+          .dispatchEvent(Event('load'));
+      await tester.pump();
+
+      expect(renderCalls, equals(1));
+      expect(controller.isReady.value, isTrue);
+    },
+  );
+
+  testWidgets(
     'keeps the loaded script and SmartCaptcha for later controllers after dispose',
     (tester) async {
       final firstController = _createController();

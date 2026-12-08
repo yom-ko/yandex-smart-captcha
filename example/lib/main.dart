@@ -71,6 +71,24 @@ class _HomePageState extends State<HomePage> {
     _isSolved.value = false;
   }
 
+  void _onNetworkError() {
+    debugPrint('called: onNetworkError');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Could not load SmartCaptcha.'),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () {
+              _isSolved.value = false;
+              _controller.reload();
+            },
+          ),
+        ),
+      );
+  }
+
   bool _onNavigationRequest(String url) {
     final uri = Uri.tryParse(url);
     if (uri != null &&
@@ -140,9 +158,7 @@ class _HomePageState extends State<HomePage> {
                   debugPrint('called: onTokenExpired');
                   _isSolved.value = false;
                 },
-                onNetworkError: () {
-                  debugPrint('called: onNetworkError');
-                },
+                onNetworkError: _onNetworkError,
                 onJavaScriptError: () {
                   debugPrint('called: onJavaScriptError');
                 },

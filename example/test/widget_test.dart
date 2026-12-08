@@ -116,6 +116,41 @@ void main() {
     );
   }
 
+  testWidgets('offers to reload SmartCaptcha after a network error', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const App());
+    PlatformInAppWebViewControllerFake webViewController() =>
+        (tester.widget<InAppWebView>(find.byType(InAppWebView)).platform
+                as PlatformInAppWebViewWidgetFake)
+            .controller;
+    final failedController = webViewController()..emit('networkError');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load SmartCaptcha.'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Retry'));
+    // The restarted loading indicator never settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Could not load SmartCaptcha.'), findsNothing);
+    final reloadedController = webViewController();
+    expect(reloadedController, isNot(same(failedController)));
+
+    reloadedController.emit('captchaReady');
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Execute'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
   testWidgets('buttons wrap without overflowing on a narrow screen', (
     tester,
   ) async {
