@@ -2,7 +2,7 @@
 
 # Yandex SmartCaptcha for Flutter
 
-[![Pub Version](https://img.shields.io/pub/v/yandex_smart_captcha.svg?color=f67029)](https://pub.dev/packages/yandex_smart_captcha) [![Pub Points](https://img.shields.io/pub/points/yandex_smart_captcha.svg?color=44cc11)](https://pub.dev/packages/yandex_smart_captcha/score) [![Codecov](https://img.shields.io/codecov/c/github/yom-ko/yandex-smart-captcha?color=44cc11&logo=codecov)](https://codecov.io/github/yom-ko/yandex-smart-captcha) [![Dart Package Docs](https://img.shields.io/badge/documentation-latest-blue.svg)](https://pub.dev/documentation/yandex_smart_captcha/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-purple.svg)](https://opensource.org/licenses/MIT) ![Static Badge](https://img.shields.io/badge/NO_SLOP-foundation-555?labelColor=935513) ![Static Badge](https://img.shields.io/badge/HUMAN-reviewed-555?labelColor=f9d9b3)
+[![Pub Version](https://img.shields.io/pub/v/yandex_smart_captcha.svg?color=f67029)](https://pub.dev/packages/yandex_smart_captcha) [![Pub Points](https://img.shields.io/pub/points/yandex_smart_captcha.svg?color=44cc11)](https://pub.dev/packages/yandex_smart_captcha/score) [![Codecov](https://img.shields.io/codecov/c/github/yom-ko/yandex-smart-captcha?color=44cc11&logo=codecov)](https://codecov.io/github/yom-ko/yandex-smart-captcha) [![Dart Package Docs](https://img.shields.io/badge/documentation-latest-blue.svg)](https://pub.dev/documentation/yandex_smart_captcha/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-purple.svg)](https://opensource.org/licenses/MIT) ![Static Badge](https://img.shields.io/badge/NO_SLOP-foundation-555?labelColor=935513) ![Static Badge](https://img.shields.io/badge/HUMAN-owned-555?labelColor=f9d9b3)
 
 This package makes it easy to integrate Yandex SmartCaptcha into Flutter-based Android, iOS, and web apps. On Android and iOS, it uses a native in-app WebView. On the web, it uses a DOM element and JavaScript interop. To learn more about the Yandex SmartCaptcha service, visit its [official page](https://yandex.cloud/en/services/smartcaptcha).
 
@@ -95,7 +95,7 @@ Flutter-level UI customization, callbacks, and an optional controller.
 | `controller`           |          | `null`  | A controller for programmatically interacting with the SmartCaptcha instance.                           |
 | `baseUrl`*             |          | `null`  | An absolute HTTP(S) URL used for domain validation and resolving origin policy issues.                  |
 
-To let users open links such as Privacy Notice without replacing the captcha on Android and iOS, launch `onNavigationRequest` URLs externally and return `false` to cancel WebView navigation. See the [example](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart).
+To open links such as Privacy Notice without replacing the captcha on Android and iOS, launch URLs from `onNavigationRequest` externally and return `false` to cancel WebView navigation. See the [example](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart).
 
 ### CaptchaController properties and methods
 
@@ -107,7 +107,7 @@ Access to SmartCaptcha's readiness state and imperative operations.
 | `execute()` | Starts user validation in invisible mode.                                            |
 | `reset()`   | Resets the SmartCaptcha widget to its initial state.                                 |
 | `destroy()` | Removes the SmartCaptcha HTML widget and its associated event listeners.             |
-| `reload()`  | Reloads SmartCaptcha from scratch, e.g., to retry after an error.                    |
+| `reload()`  | Reloads SmartCaptcha from scratch (e.g., to retry after an error).                   |
 | `dispose()` | Releases the controller's resources.                                                 |
 
 The same members are available on all supported platforms.
