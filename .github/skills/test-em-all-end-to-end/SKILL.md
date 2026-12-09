@@ -38,7 +38,7 @@ Use these tested helpers instead of writing your own.
 
 | Script | Purpose |
 | --- | --- |
-| [`patch_example.py`](./scripts/patch_example.py) | Applies the temporary example edits: host-only navigation logs, the Wasm marker, an on-screen event history, a `Probe` button, and option switches. |
+| [`patch_example.py`](./scripts/patch_example.py) | Applies the temporary example edits: host-only navigation logs, runtime/mode markers, event history, `Probe`/`Reload` buttons, and option switches. |
 | [`patrol_results.py`](./scripts/patrol_results.py) | Prints allowlisted Patrol test names, outcomes, and failure categories from Android JUnit XML or iOS `xcresulttool` JSON. |
 | [`snapshot.sh`](./scripts/snapshot.sh) | Creates an isolated working-tree snapshot while excluding known sensitive paths before staging. |
 | [`events.sh`](./scripts/events.sh) | Prints, counts, or waits for sanitized events in a `flutter run` log. |
@@ -97,6 +97,8 @@ Use these tested helpers instead of writing your own.
 
    If the lockfile cannot be enforced, report it as a finding and repeat the command without `--enforce-lockfile`.
 
+7. Prepare a per-target/build scenario checklist before launching apps. Include pre-readiness explicitly in every required cell; do not defer it until after solving. Run Flutter builds/tests and device boots in sequence rather than starting all of them together: SDK startup locks and host contention can cause automation timeouts or system-UI ANRs. Keep only the device/browser being exercised active where practical, without stopping resources owned by others.
+
 ## 2. Select the targets
 
 Check Flutter's [supported deployment platforms](https://docs.flutter.dev/reference/supported-platforms) and vendor releases; use release notes or page history for an older installed SDK.
@@ -131,7 +133,7 @@ Record each browser's version.
 
 Collect required approvals in one prompt after selecting targets and before testing. Include host-level downloads and installations, app replacements, test-service installs, WebView or network changes, Safari automation, macOS Accessibility permission for [`ios.sh`](./scripts/ios.sh) taps, and planned challenge solves.
 
-Plan the solve budget before asking, using the primary and other targets in [Scenarios](#scenarios): about three solves for each primary target (solve, solve again after reset, and an allowance for invisible mode) and one for every other target or build. A full matrix needs about 20. State the total in the approval prompt.
+Plan the solve budget from the selected matrix: two solves for each primary target and one for every other target/build. Invisible Execute and Reload checks need no solve unless they happen to complete validation immediately. The Flutter 3.50+ matrix has ten browser/build cells; with Android and iOS, it needs 15 solves. Allow up to 18 with retries. State the selected total in the approval prompt and request more only when needed.
 
 Request any later approval before the action, or mark the check `BLOCKED`.
 
@@ -144,6 +146,8 @@ echo "pid $$"; exec <command> > "<tmp>/<name>-<attempt>.log" 2>&1
 ```
 
 Run any `cd` before `exec`, as shown below. Record the PID and stop the process with `kill <pid>` when it is no longer needed. Pass a literal number, not `$(cat …)` or a variable, because agent sandboxes may reject them. A Flutter launcher may spawn a separate Dart process rather than replacing itself: record the `--pid-file` PID and any listener PID too. At cleanup, verify each remaining child and listener belongs to the run before stopping it, and check that the run's ports are free.
+
+Starting a background command is not readiness. Wait for its PID file or startup marker, verify listener ownership, and request the app root with a bounded timeout (discard the body) before using it. Do not start a helper that assumes a log, PID file, or `blocking` marker exists until that prerequisite is observed. Retrieve a completed command's exit status once; do not infer success from a pipeline's final `grep`.
 
 ### Starting selected targets
 
@@ -191,18 +195,22 @@ cd "<tmp>/snapshot/example" && flutter build ios --no-codesign --no-pub --dart-d
 
 ### Preparing the example app
 
-After the example checks and before Patrol or any live-key launch, patch the snapshot's example. The patch adds a button, so the example's button-spacing widget test fails afterward; Patrol selectors are unaffected.
+After the example checks and before Patrol or any live-key launch, patch the snapshot's example. The extra controls change button spacing, so run the unmodified example widget tests first; Patrol selectors are unaffected.
 
 ```bash
 python3 "<skill>/scripts/patch_example.py" apply "<tmp>/snapshot/example/lib/main.dart"
+cd "<tmp>/snapshot/example" && dart format lib/main.dart
+cd "<tmp>/snapshot/example" && flutter analyze --no-pub
 ```
 
-The command must print `ok`; on an error it changes nothing. Report its edits, all marked `E2E-TEMP`:
+The patch command must print `ok`; on an error it changes nothing. Require the patched example to analyze cleanly before live-key launches. If patching fails, report a harness problem rather than replacing the example's navigation with obsolete behavior. Validate any explicitly authorized harness repair with the helper tests before continuing. Report its edits, all marked `E2E-TEMP`:
 
-- `onNavigationRequest` logs only the host. The patch requires the example's own `onChallengeSolved` log, which prints only `token non-null: true|false`.
-- `main()` logs the [Wasm evidence](#wasm-evidence) line and mirrors allowlisted log lines into an on-screen `E2E: …` event history above the buttons.
+- `onNavigationRequest` logs only the host and otherwise preserves the example's external HTTP(S) launch and `return false`. `block_nav` returns early, suppressing the external launch as well as WebView navigation. The patch requires the example's own `onChallengeSolved` log, which prints only `token non-null: true|false`.
+- `main()` logs the [Wasm evidence](#wasm-evidence) and `Mode: visible|invisible, offstage: true|false`, and mirrors allowlisted lines into an on-screen `E2E: …` event history above the buttons.
 - An always-enabled `Probe` button calls `execute`, `reset`, and `destroy`, then logs `called: probe done`. Use it for calls before readiness and after destruction.
-- Constant switches control invisible mode, an invalid key, the language, and blocking all navigation. Change one with `python3 "<skill>/scripts/patch_example.py" set "<tmp>/snapshot/example/lib/main.dart" <switch> <value>`, then hot restart, or relaunch where hot restart is unavailable.
+- An always-enabled `Reload` button clears the example's solved state, calls `CaptchaController.reload()`, and logs `called: reload done`. It is distinct from browser reload and Flutter hot restart.
+- Constant switches control `invisible`, `offstage`, `bad_key`, `language`, and `block_nav`. Change one with `python3 "<skill>/scripts/patch_example.py" set "<tmp>/snapshot/example/lib/main.dart" <switch> <value>`, then hot restart, or relaunch where hot restart is unavailable.
+- Do not change these shared snapshot sources or the bootstrap while another build/restart is reading them. Complete visible-mode flows first; then run invisible and offstage variants in sequence. Check the mode marker after every restart on each target, not just the current source text. Before returning to Patrol or another visible build, restore both switches to `false`.
 
 ### Patrol
 
@@ -236,6 +244,8 @@ After each run, confirm from its new result files, not the console, that the exp
 The helper's exit status reflects extraction, not test success: check every expected case, its outcome, and Patrol's exit status. Never print raw results to inspect withheld names or failure details.
 
 If a Patrol test times out, retry its failing step in the debug app on the same target during [step 4](#4-explore-the-example-app) before attributing the failure. A test teardown error such as a leaked `SemanticsHandle` cannot be verified in the debug app; record it separately and keep its cause `UNCLEAR` unless the test/harness evidence establishes it.
+
+For Android automation-client timeouts, inspect sanitized foreground-app and ANR-owner evidence (for example `dumpsys window` and the `am_anr` event buffer). A system-UI dialog can dim the app and intercept taps despite `onCaptchaReady`. Do not dismiss an unknown dialog blindly or mistake it for SmartCaptcha. Once the device is responsive and independent debug flows work, retry Patrol once, clearing only its snapshot result directory first. Report both result sets; do not attribute an automation timeout to the package or automatically blame WebView age.
 
 ## 4. Explore the example app
 
@@ -302,7 +312,7 @@ The static server does not set cross-origin isolation headers, so Wasm rendering
 
 ### Wasm evidence
 
-The [example patch](#preparing-the-example-app) logs `Wasm: true|false` at startup and shows it in the event history. Only `true` proves Wasm execution; `false` in a release `--wasm` build proves the [JS fallback](https://docs.flutter.dev/platform-integration/web/wasm).
+The [example patch](#preparing-the-example-app) logs `Wasm: true|false` at startup and shows it in the event history. Only `true` proves Wasm execution; `false` in a release `--wasm` build proves the [JS fallback](https://docs.flutter.dev/platform-integration/web/wasm). Also verify the mode marker; a hidden checkbox may simply mean a different target compiled while `invisible` or `offstage` was enabled.
 
 ### App controls
 
@@ -315,11 +325,11 @@ For native events, use `"<skill>/scripts/events.sh" "<tmp>/run-<target>-<attempt
 
   Set `E2E_TMP="<tmp>"`, the pinned `DEVELOPER_DIR`, and, for taps, `E2E_SIMULATOR_PID` to the verified PID of the simulator app opened for this run. `tap` needs the approved Accessibility permission; do not move or cover the simulator window during a run. If several device screens make taps ambiguous, select only the test device or mark taps `BLOCKED`; do not shut down unrelated simulators without approval. `tap` caches the screen geometry in `<tmp>`; after rotating, delete `<tmp>/e2e-ios-<simulator-id>.geom`.
 
-Readiness arrives faster than a UI dump or screenshot, so verify the Load state before readiness from a recording. Note the current `onCaptchaReady` count, start `android.sh "<device-id>" record 15 "<tmp>/load-<target>.mp4"` or `ios.sh "<simulator-id>" record 15 "<tmp>/load-<target>.mp4"` in the background, confirm the recorder is running, and hot restart promptly. Wait for the count to increase and the recording to finish, then run `swift "<skill>/scripts/frames.swift" "<tmp>/load-<target>.mp4" 0.1 "<tmp>/frames-<target>"`. Inspect safely masked frames throughout the restart: the earliest frames may show the old ready screen while the restart compiles. If no useful frame was captured, retry with a longer recording if needed. Verify the indicator and all three disabled controls in the same frame before readiness; a missing or ambiguous frame is `UNCLEAR`, not `PASS`. Without macOS, use an installed frame extractor or mark this check `BLOCKED`.
+Readiness arrives faster than a UI dump or screenshot, so verify the Load state before readiness from a recording. Read button positions and event counts first, then start `android.sh "<device-id>" record 45 "<tmp>/load-<target>.mp4"` or `ios.sh "<simulator-id>" record 45 "<tmp>/load-<target>.mp4"` in the background. Confirm the recorder is active and hot restart immediately; do not insert UI dumps, geometry compilation, or other builds between those steps. Wait for the ready count to increase and the recording to finish, then run `swift "<skill>/scripts/frames.swift" "<tmp>/load-<target>.mp4" 0.1 "<tmp>/frames-<target>"`. The extractor deduplicates unchanged frames; a successful extraction of one frame does not establish a captured restart. Inspect safely masked frames throughout the restart: the earliest frames may show the old ready screen while the restart compiles. If no useful frame was captured, retry once with enough time for compilation. Verify the indicator and all three disabled controls in the same frame before readiness; a missing or ambiguous frame is `UNCLEAR`, not `PASS`. Crop to the spinner and controls before viewing, masking all other content; lossy video can change pixel colors, so do not depend on exact RGB matches. Without macOS, use an installed frame extractor or mark this check `BLOCKED`.
 
 For taps that must land before readiness, read the button's center beforehand with `android.sh "<device-id>" centers` or from an iOS screenshot. Note the current `Wasm:` count, hot restart, wait for that count plus one with `events.sh … wait 'Wasm:' <count>`, which marks the new app's `main()`, and immediately send `adb -s "<device-id>" shell input tap <x> <y>` (or `ios.sh … tap`).
 
-Read web events and control states from the patched app's on-screen history with [browser automation](#browser-automation). After a debug edit, hot restart `flutter run` (or relaunch a debug `--wasm` run) and reload the page: `reload` in Chrome, or `nav` to the same URL in Firefox and Safari. Then `wait onCaptchaReady` before reading `state`.
+Read web events and control states from the patched app's on-screen history with [browser automation](#browser-automation). After a debug edit, hot restart `flutter run` (or relaunch a debug `--wasm` run) and reload the page: `reload` in Chrome, or `nav` to the same URL in Firefox and Safari. Observe pre-readiness before `wait onCaptchaReady`, then verify the runtime and mode markers.
 
 ### Browser automation
 
@@ -350,10 +360,11 @@ E2E_CHROME_TARGET_ID="<id>" node "<skill>/scripts/web.mjs" chrome tap Destroy
 E2E_CHROME_TARGET_ID="<id>" node "<skill>/scripts/web.mjs" chrome wait Destroy=disabled
 ```
 
-`state` and `wait` print the event history and button states. A `warning` field means that the page is hidden, so Flutter stops painting and events and taps stall; keep the tested browser's window visible. If a tap is not registered, check `state` and retry once. A click outside an open challenge popup only closes it.
+`state` and `wait` print the event history and button states. The helper activates the run-owned page; a `warning` field still means it is hidden and Flutter may stop painting. Keep the window visible and exercise one browser at a time. `tap` clicks the Flutter semantics element directly, so the full-viewport SmartCaptcha iframe cannot intercept controller-button taps; it refuses disabled buttons. This verifies controller behavior, not physical button hit-testing through an overlay. `checkbox` and `click` remain pointer actions. If a checkbox tap is not registered, check the visible-mode marker and retry once after the widget paints. A click outside an open challenge popup only closes it.
 
 - For outside dismissal, verify that the challenge actually closes before attributing a missing `onChallengeHidden` callback. If safe automated visual confirmation is unavailable, ask for a fixed-choice observation of whether it closed. If the automated click was ineffective or ambiguous, retry once: reopen the challenge if needed, note the current callback count, and ask the user to click the dimmed area without solving and report whether it closed. Compare the callback count before and after that action, report the visual observation as user-reported, and keep the result `UNCLEAR` if closure or callback attribution remains ambiguous.
-- Chrome: start `block <seconds>` in a separate background session and wait for its `blocking` marker; other helper calls can then inspect the disabled controls and optional `onNetworkError`. Afterward, stop only that blocker process, which ends blocking, then `reload`. `window <width> <height>` resizes the window.
+- Chrome: start `block <seconds> <app-url>` in a separate background session. This enables SmartCaptcha-only request blocking before navigating, even from `about:blank`, and prints `blocking` before navigation. After observing the marker, run `wait pre-ready 1 60`: it requires a Wasm marker, no ready callback, and all three controls present and disabled. A blank page or absent semantics is not evidence. Inspect `onNetworkError` separately; it is not required to prove the disabled state. On expiry or `SIGINT`/`SIGTERM`, the blocker explicitly clears its rules and prints `unblocked`. Wait for that marker and process exit before recovery; do not force-kill it. Use the app's `Reload` for the reload-recovery scenario, not browser reload. `window <width> <height>` resizes the window.
+- Capture pre-readiness for each web matrix cell before its ready flow. Chrome can use `block` in every required build. In Firefox/Safari, try observing the real initial state during navigation, or request fixed-choice manual observation in Safari's Private Window. Do not add a synthetic delay to the ready callback, force controls disabled, or carry Chrome evidence to another browser. If the state passes too quickly to observe, record that cell as `UNCLEAR` and retain an `INCOMPLETE` verdict rather than omitting it.
 - Safari: automation needs approval and Safari's "Allow remote automation" setting. Check the setting by starting `safaridriver` and running `node "<skill>/scripts/web.mjs" safari state` followed by `… safari end`. If the session starts, the setting was already on. If session creation fails with a remote-automation error, run `safaridriver --enable` with `sudo -A` (or ask the user to run it) and record that this run enabled it. Set `E2E_TMP="<tmp>"` for every Safari command, and end with `node "<skill>/scripts/web.mjs" safari end`. If a session's first navigation leaves a blank page, navigate again once.
 
 Use Playwright or its MCP server only if `web.mjs` cannot run; they cannot drive branded Firefox or Safari. Never print their snapshots or raw logs, and avoid tracing, video, and HAR.
@@ -368,16 +379,16 @@ Without a solve, mark token-dependent checks `BLOCKED`, not the whole target. A 
 
 ### Scenarios
 
-Run core flows on every required target. Use the primary targets for additional edge cases:
+Run core flows on every required target. Use the primary targets for additional lifecycle checks and selected edge cases:
 
 | Target | Coverage |
 | --- | --- |
-| Primary: the latest Android, the latest iOS, and Chrome with the debug JS build | Core flows and selected edge cases |
+| Primary: the latest Android, the latest iOS, and Chrome with the debug JS build | Core flows, the lifecycle checks below, and selected edge cases |
 | All other targets and builds | Core flows only, with a single solve. Release builds skip invisible mode, which needs a rebuild |
 
 If a primary target is blocked, promote another target of the same platform. Wait for callbacks and control states with bounded timeouts, never fixed sleeps, and change one option at a time.
 
-For each target/build, record separate outcomes and evidence as you go for pre-readiness, ready state, challenge shown and hidden, solve, reset, destroy, post-destroy Probe, and invisible Execute where required. A scenario without evidence is `NOT RUN` or `UNCLEAR`, never part of a `PASS` row. Record automated and user-reported observations separately.
+For each target/build, record separate outcomes and evidence as you go for pre-readiness, ready state, challenge shown and hidden, solve, reset, destroy, post-destroy Probe, and invisible Execute where required. Add primary lifecycle rows before running them. A scenario without evidence is `NOT RUN` or `UNCLEAR`, never part of a `PASS` row. Record automated and user-reported observations separately. A callback with its own UI state is evidence only for that scenario, not the whole target.
 
 #### Core flows
 
@@ -400,13 +411,22 @@ Reset: Execute enabled, Reset disabled
 Destroyed: Execute, Reset, Destroy disabled
 ↓  Tap Probe
 Only "called: probe done", no other events
+├─ Primary target → Reload check below, then Destroy again
 ↓  Set invisible to true, hot restart, tap Execute
 Invisible challenge → onChallengeShown
 ↓
 Set invisible back to false
 ```
 
-On native targets, check the state before readiness from a [recording](#4-explore-the-example-app); on Chrome, `block` keeps the widget from becoming ready, so `state` shows that state. Open the challenge with `android.sh … checkbox`, `ios.sh … tap`, or `web.mjs … checkbox`, never Execute: the README says `execute()` only works in invisible mode. Solve as described in [Challenge solving](#challenge-solving). `Probe` also calls `destroy`, so do not tap it while a challenge you still need is open.
+On native targets, check the state before readiness from a [recording](#4-explore-the-example-app); on Chrome, use `block` and `wait pre-ready` in each build. Open the challenge with `android.sh … checkbox`, `ios.sh … tap`, or `web.mjs … checkbox`, never Execute: the README says `execute()` only works in invisible mode. Solve as described in [Challenge solving](#challenge-solving). `Probe` also calls `destroy`, so do not tap it while a challenge you still need is open. `Probe` and `Reload` stay enabled when the three original controls are disabled.
+
+#### Primary lifecycle checks
+
+- **Reload after destroy (Android, iOS, Chrome debug JS):** immediately after post-destroy Probe, before switching modes, note the ready count, tap the app's `Reload`, and wait for one new `onCaptchaReady`. Confirm Execute/Destroy enabled, Reset disabled, and the initial visible widget restored without restarting Flutter or navigating the page. Record transient readiness from a native recording or the browser state if observable; do not infer it from the eventual ready state.
+- **Reload after load failure (Chrome debug JS):** start the script blocker with the app URL before loading the page. Verify `pre-ready` and `onNetworkError`, tap Probe before readiness, then end blocking and wait for `unblocked`. Tap the app's `Reload` and verify initialization succeeds and controls recover without browser reload. The successful-script cache must not bypass the initial failure: use a fresh navigation with blocking already active.
+- **Offstage invisible initialization (Chrome debug JS):** set `invisible=true`, then `offstage=true`, restarting and checking the mode marker after each change. The mounted invisible widget must still become ready and Execute must open a challenge even though no platform view is painted. Restore `offstage=false` and `invisible=false` afterward. Do not expect native invisible widgets to initialize while offstage; their WebView still needs a rendered host.
+
+These are package lifecycle checks, not service token-validation checks, and need no additional manual solves.
 
 #### Optional edge cases
 
@@ -421,16 +441,24 @@ Primary targets
 │  ├─ Repeated controller calls
 │  ├─ Resize or rotation
 │  ├─ Hot restart
-│  └─ Disposal followed by rebuild
+│  ├─ Disposal followed by rebuild
+│  └─ Native renderer-loss recovery (see below)
 ├─ Network and web
 │  ├─ onNetworkError ─ script-load failure (Chrome block) or connection loss
 │  ├─ Page reload and navigation
 │  └─ Native onNavigationRequest ─ open the ? menu, tap a link such as Support
-│     └─ block_nav switch on → every navigation blocked, widget stays in place
+│     ├─ Default example → external browser opens, captcha stays in place and ready
+│     └─ block_nav switch on → no external launch, captcha stays in place and ready
 └─ Token expiry ─ onTokenExpired, when time permits
 ```
 
 For Android rotation, use `android.sh "<device-id>" rotate landscape`, then `rotate restore`, which restores and reads back the original settings (set `E2E_TMP="<tmp>"` for both). Open the widget's `?` menu with `android.sh … help` or an `ios.sh` tap.
+
+For renderer-loss recovery, start ready but unsolved and request approval before deliberately crashing a renderer. Use only a debugger target or process proven to belong to the run's WebView; never kill WebKit processes by name or guess ownership on a shared host. Android's run-owned WebView CDP target can be crashed with `Page.crash` when available. Expected: readiness clears, the WebView is recreated, the loading indicator reappears, and one new ready callback restores initial controls without app restart. Test a fresh checkbox interaction afterward; an unsolved challenge needs no solve. If exact ownership or safe fault injection cannot be established, mark this optional scenario `BLOCKED`, not verified by Patrol.
+
+The native bridge nonce and stale-generation filtering are covered by package tests; ordinary live events alone do not prove rejection of untrusted or stale calls. Do not forge a solved response or claim security coverage from a successful CAPTCHA.
+
+Likewise, `bad_key` sends a nonempty invalid service key; it does not test Dart's runtime rejection of empty/whitespace client keys or invalid native `baseUrl` values. Those validation and default-blocked native-navigation contracts belong in the package tests; do not claim the example's explicit external-link callback tests the omitted-callback default.
 
 ### Recording and attributing problems
 
@@ -440,7 +468,7 @@ Identical behavior on native and web is useful evidence but does not by itself p
 
 - Swiping the native popup away can emit `onChallengeHidden` twice.
 - An invalid key shows Yandex's error text but still emits `onCaptchaReady`, with no error callback.
-- No `onChallengeHidden` after a successful solve. After a reset, the popup can reopen in a resumed state ("Try again. Additional check") without `onChallengeShown`; take a screenshot instead of waiting for the event.
+- No `onChallengeHidden` after a successful solve. After a reset, the popup can reopen in a resumed state ("Try again. Additional check") without `onChallengeShown`; take a safely masked screenshot instead of waiting for the event. The package Dartdoc explicitly does not guarantee paired shown/hidden callbacks, so their absence in these cases alone is not a package defect. Verify ordinary outside dismissal separately.
 
 If attribution remains uncertain, report `UNCLEAR`.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print only sanitized E2E lines from a `flutter run` or Patrol log: event names, token presence,
-# navigation hosts, the probe marker, and the Wasm marker. Never print the raw log.
+# navigation hosts, controller markers, and Wasm/mode markers. Never print the raw log.
 #
 # Usage:
 #   events.sh <log>                              print the sanitized lines in order
@@ -13,7 +13,7 @@ set -euo pipefail
 
 log=${1:?log required}
 [[ -f $log && -r $log ]] || { echo "error: event log is not readable" >&2; exit 1; }
-pattern='called: (probe done|onCaptchaReady|onChallengeShown|onChallengeHidden|onChallengeSolved, token non-null: (true|false)|onTokenExpired|onNetworkError|onJavaScriptError|onNavigationRequest: [A-Za-z0-9.-]*)|Wasm: (true|false)'
+pattern='called: (probe done|reload done|onCaptchaReady|onChallengeShown|onChallengeHidden|onChallengeSolved, token non-null: (true|false)|onTokenExpired|onNetworkError|onJavaScriptError|onNavigationRequest: [A-Za-z0-9.-]*)|Wasm: (true|false)|Mode: (visible|invisible), offstage: (true|false)'
 
 sanitized() {
   local status=0

@@ -2,7 +2,7 @@
 # Read or tap the example app on an Android device through UiAutomator and adb.
 #
 # Usage:
-#   android.sh <device-id> state                          print Execute/Reset/Destroy/Probe states
+#   android.sh <device-id> state                          print Execute/Reset/Destroy/Probe/Reload states
 #   android.sh <device-id> centers                        print "<name> <x> <y>" screen centers of the buttons
 #                                                         and the WebView, for raw taps before readiness
 #   android.sh <device-id> tap <label>                    tap a button by label
@@ -44,7 +44,7 @@ for node in root.iter('node'):
     is_button = node.get('clickable') == 'true' or node.get('class', '').endswith('Button')
     if node.get('class') == 'android.webkit.WebView':
         name, is_button = 'WebView', True
-    if name in ('Execute', 'Reset', 'Destroy', 'Probe', 'WebView') and is_button and name not in seen:
+    if name in ('Execute', 'Reset', 'Destroy', 'Probe', 'Reload', 'WebView') and is_button and name not in seen:
         seen.add(name)
         state = 'enabled' if node.get('enabled') == 'true' else 'disabled'
         print(name, state, *re.findall(r'\d+', node.get('bounds')))

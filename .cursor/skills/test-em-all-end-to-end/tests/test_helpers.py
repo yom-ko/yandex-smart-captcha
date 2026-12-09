@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -12,6 +13,42 @@ SCRIPTS = SKILL / 'scripts'
 
 
 class HelperTests(unittest.TestCase):
+    def test_patch_current_example_preserves_external_navigation_and_adds_controls(self):
+        source = SKILL.parents[2] / 'example' / 'lib' / 'main.dart'
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / 'main.dart'
+            target.write_text(source.read_text())
+            command = ['python3', '-B', str(SCRIPTS / 'patch_example.py')]
+            result = subprocess.run(
+                command + ['apply', str(target)], text=True, capture_output=True, check=True,
+            )
+            self.assertEqual(result.stdout.strip(), 'ok')
+            patched = target.read_text()
+            self.assertIn("debugPrint('called: onNavigationRequest: ${Uri.tryParse(url)?.host}');", patched)
+            self.assertLess(patched.index('if (e2eBlockNavigation) return false;'),
+                            patched.index('unawaited(_openExternalLink(uri));'))
+            self.assertIn('return false;\n  }\n\n  Future<void> _openExternalLink', patched)
+            self.assertIn("_controller.reload();\n                        debugPrint('called: reload done');", patched)
+            self.assertIn('offstage: e2eOffstage', patched)
+            self.assertNotIn("debugPrint('called: onNavigationRequest: $url');", patched)
+            for name, value in (('invisible', 'true'), ('offstage', 'true'), ('block_nav', 'true')):
+                subprocess.run(command + ['set', str(target), name, value], check=True,
+                               text=True, capture_output=True)
+            self.assertIn('const e2eOffstage = true;', target.read_text())
+
+    def test_patch_failure_leaves_example_untouched(self):
+        source = (SKILL.parents[2] / 'example' / 'lib' / 'main.dart').read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / 'main.dart'
+            source = source.replace('  bool _onNavigationRequest(String url) {', '')
+            target.write_text(source)
+            result = subprocess.run(
+                ['python3', '-B', str(SCRIPTS / 'patch_example.py'), 'apply', str(target)],
+                text=True, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(target.read_text(), source)
+
     def test_snapshot_excludes_ignored_env_and_untracked_sensitive_subtree(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -126,6 +163,17 @@ class HelperTests(unittest.TestCase):
             )
             self.assertEqual(result.stdout.strip(), '2')
 
+    def test_events_allow_mode_and_reload_without_exposing_other_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / 'events.log'
+            log.write_text('Mode: invisible, offstage: true\ncalled: reload done\n'
+                           'token=FAKE_SHORT_VALUE\n')
+            result = subprocess.run(
+                ['bash', str(SCRIPTS / 'events.sh'), str(log)],
+                text=True, capture_output=True, check=True,
+            )
+            self.assertEqual(result.stdout, 'Mode: invisible, offstage: true\ncalled: reload done\n')
+
     def test_android_record_cleans_run_owned_path_on_pull_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -178,14 +226,43 @@ class HelperTests(unittest.TestCase):
             self.assertNotIn('FAKE_SHORT_VALUE', result.stdout)
 
     def run_fake_chrome(self, response, target='owned', command='nav',
-                        ws_url='ws://127.0.0.1:9333/devtools/page/owned'):
+                        ws_url='ws://127.0.0.1:9333/devtools/page/owned',
+                        arguments=None, dom=None, calls=None, signal_on_navigation=False):
         source = """
+          const fs = await import('node:fs');
+          const record = (line) => {
+            if (process.env.CALLS) fs.appendFileSync(process.env.CALLS, line + '\\n');
+          };
+          if (process.env.DOM) {
+            const state = JSON.parse(process.env.DOM);
+            const node = (label, disabled = false) => ({
+              textContent: label,
+              getAttribute: (key) => key === 'aria-disabled' ? String(disabled) : null,
+              click: () => record('clicked ' + label),
+            });
+            globalThis.document = {
+              visibilityState: 'visible',
+              querySelector: () => null,
+              querySelectorAll: (selector) => selector === '[role=button]'
+                ? Object.entries(state.buttons).map(([label, status]) => node(label, status === 'disabled'))
+                : [node(state.events)],
+            };
+          }
           class FakeSocket {
             constructor() { queueMicrotask(() => this.onopen()); }
             send(text) {
-              const { id } = JSON.parse(text);
+              const { id, method, params } = JSON.parse(text);
+              record(method + ' ' + JSON.stringify(params));
+              if (method === 'Page.navigate' && process.env.SIGNAL_NAV === '1') {
+                queueMicrotask(() => process.emit('SIGTERM'));
+              }
               if (process.env.RESPONSE === 'close') queueMicrotask(() => this.onclose());
-              else queueMicrotask(() => this.onmessage({ data: JSON.stringify({ id, ...JSON.parse(process.env.RESPONSE) }) }));
+              else {
+                const result = process.env.DOM && method === 'Runtime.evaluate'
+                  ? { result: { result: { value: (0, eval)(params.expression) } } }
+                  : JSON.parse(process.env.RESPONSE);
+                queueMicrotask(() => this.onmessage({ data: JSON.stringify({ id, ...result }) }));
+              }
             }
             close() {}
           }
@@ -194,12 +271,19 @@ class HelperTests(unittest.TestCase):
             { type: 'page', id: 'owned', webSocketDebuggerUrl: process.env.WS_URL }
           ] });
           process.argv = ['node', 'web.mjs', 'chrome', process.env.COMMAND,
-            process.env.COMMAND === 'block' ? '1' : 'http://unused.invalid'];
+            ...JSON.parse(process.env.ARGUMENTS)];
           await import(process.env.SCRIPT_URL);
         """
         env = dict(os.environ, E2E_CHROME_PORT='9333', E2E_CHROME_TARGET_ID=target, RESPONSE=response,
                    COMMAND=command, WS_URL=ws_url,
+                   SIGNAL_NAV='1' if signal_on_navigation else '0',
+                   ARGUMENTS=json.dumps(arguments if arguments is not None else
+                                        ['1' if command == 'block' else 'http://unused.invalid']),
                    SCRIPT_URL=(SCRIPTS / 'web.mjs').as_uri())
+        if dom is not None:
+            env['DOM'] = json.dumps(dom)
+        if calls is not None:
+            env['CALLS'] = str(calls)
         return subprocess.run(
             ['node', '--input-type=module', '-e', source], env=env,
             text=True, capture_output=True, timeout=5,
@@ -250,6 +334,63 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn('blocking', result.stdout)
         self.assertIn('block ok', result.stdout)
+
+    def test_chrome_block_navigates_after_blocking_and_explicitly_clears_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = Path(directory) / 'calls'
+            result = self.run_fake_chrome('{"result":{}}', command='block',
+                                          arguments=['1', 'http://127.0.0.1:8090/'], calls=calls)
+            self.assertEqual(result.returncode, 0)
+            methods = calls.read_text()
+            self.assertLess(methods.index('Network.setBlockedURLs'), methods.index('Page.navigate'))
+            self.assertIn('Network.setBlockedURLs {"urls":[]}', methods)
+            self.assertIn('Network.disable', methods)
+            self.assertIn('unblocked', result.stdout)
+
+    def test_chrome_semantic_tap_bypasses_overlay_and_rejects_disabled_control(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = Path(directory) / 'calls'
+            for status in ('enabled', 'disabled'):
+                with self.subTest(status=status):
+                    calls.write_text('')
+                    result = self.run_fake_chrome(
+                        '{"result":{}}', command='tap', arguments=['Reload'], calls=calls,
+                        dom={'events': 'E2E: Wasm: false', 'buttons': {'Reload': status}},
+                    )
+                    self.assertEqual(result.returncode, 0 if status == 'enabled' else 1)
+                    self.assertEqual('clicked Reload' in calls.read_text(), status == 'enabled')
+                    self.assertNotIn('Input.dispatchMouseEvent', calls.read_text())
+
+    def test_chrome_block_clears_rules_on_navigation_failure_and_termination(self):
+        for response, signal, expected in (
+            ('{"result":{"errorText":"failure"}}', False, 1),
+            ('{"result":{}}', True, 0),
+        ):
+            with self.subTest(signal=signal), tempfile.TemporaryDirectory() as directory:
+                calls = Path(directory) / 'calls'
+                result = self.run_fake_chrome(
+                    response, command='block', arguments=['30', 'http://127.0.0.1:8090/'],
+                    calls=calls, signal_on_navigation=signal,
+                )
+                self.assertEqual(result.returncode, expected)
+                self.assertIn('Network.setBlockedURLs {"urls":[]}', calls.read_text())
+                self.assertIn('Network.disable', calls.read_text())
+                self.assertIn('unblocked', result.stdout)
+
+    def test_chrome_pre_ready_requires_rendered_controls_and_no_ready_event(self):
+        cases = [
+            ('E2E: Wasm: false', {'Execute': 'disabled', 'Reset': 'disabled', 'Destroy': 'disabled'}, 0),
+            ('E2E: Wasm: false', {}, 1),
+            ('E2E: Wasm: false | called: onCaptchaReady',
+             {'Execute': 'disabled', 'Reset': 'disabled', 'Destroy': 'disabled'}, 1),
+        ]
+        for events, buttons, expected in cases:
+            with self.subTest(events=events, buttons=buttons):
+                result = self.run_fake_chrome(
+                    '{"result":{}}', command='wait', arguments=['pre-ready', '1', '0'],
+                    dom={'events': events, 'buttons': buttons},
+                )
+                self.assertEqual(result.returncode, expected)
 
 
 if __name__ == '__main__':

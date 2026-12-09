@@ -21,7 +21,11 @@ such as "PASS", "FAIL", "INCOMPLETE", "HIGH", "MEDIUM", "LOW", "None", etc. -->
 
 ## Exploratory coverage
 
-<!-- Use separate rows for each target/build/scenario and status; never include a blocked or unrun scenario in a `PASS` row. Mark results observed by the user as user-reported, including their build and runtime evidence. -->
+<!-- Track every required browser/build cell, including pre-readiness, before execution.
+Use separate rows for each scenario and status; never include blocked or unrun scenarios in a `PASS` row.
+Include primary reload-after-destroy, Chrome reload-after-error, and offstage invisible checks.
+Mark user-reported results, including the exact build, runtime marker, event, and control state.
+Semantic controller-button clicks do not prove physical hit-testing through a challenge overlay. -->
 
 | Platform | Target | Build | Scenarios covered | Scenarios not covered | Status |
 | --- | --- | --- | --- | --- | --- |

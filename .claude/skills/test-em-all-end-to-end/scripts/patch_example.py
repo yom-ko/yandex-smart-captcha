@@ -10,12 +10,13 @@ Switches (hot restart applies a change; a debug --wasm run must be relaunched):
   bad_key    true|false  use 'invalid-key' instead of CLIENT_KEY
   language   en|ru|...   any CaptchaLanguage value name
   block_nav  true|false  block every main-frame navigation in onNavigationRequest
+  offstage   true|false  keep the mounted captcha out of the painted layout
 
 `apply` adds, marked with E2E-TEMP comments:
   - a sanitized event history ("E2E: ..." above the buttons) fed by an allowlisted debugPrint hook;
-  - a startup "Wasm: true|false" line;
+  - startup Wasm and mode markers;
   - a host-only onNavigationRequest log;
-  - an always-enabled "Probe" button that calls execute, reset, and destroy and logs "called: probe done".
+  - always-enabled "Probe" and "Reload" buttons for controller lifecycle checks.
 
 Every anchor, including the example's token-free onChallengeSolved log, must match exactly once;
 otherwise nothing is written and the script exits with 1.
@@ -29,6 +30,7 @@ SWITCHES = {
     'bad_key': ('e2eBadKey', r'true|false'),
     'language': ('e2eLanguage', r'[a-z]+'),
     'block_nav': ('e2eBlockNavigation', r'true|false'),
+    'offstage': ('e2eOffstage', r'true|false'),
 }
 
 MAIN_HEADER = r"""// E2E-TEMP: option switches; change them with patch_example.py set.
@@ -36,13 +38,15 @@ const e2eInvisible = false;
 const e2eBadKey = false;
 const e2eLanguage = CaptchaLanguage.en;
 const e2eBlockNavigation = false;
+const e2eOffstage = false;
 
 // E2E-TEMP: sanitized on-screen event history.
 final e2eEvents = ValueNotifier<List<String>>([]);
 final _e2eAllowed = RegExp(
   r'^(called: (onCaptchaReady|onChallengeShown|onChallengeHidden|onTokenExpired'
-  r'|onNetworkError|onJavaScriptError|onNavigationRequest|probe done)'
-  r'|called: onChallengeSolved, token non-null: (true|false)|Wasm: (true|false))',
+  r'|onNetworkError|onJavaScriptError|onNavigationRequest|probe done|reload done)'
+  r'|called: onChallengeSolved, token non-null: (true|false)|Wasm: (true|false)'
+  r'|Mode: (visible|invisible), offstage: (true|false))',
 );
 
 void main() {
@@ -54,6 +58,7 @@ void main() {
     printLine(message, wrapWidth: wrapWidth);
   };
   debugPrint('Wasm: ${const bool.fromEnvironment('dart.tool.dart2wasm')}');
+  debugPrint('Mode: ${e2eInvisible ? 'invisible' : 'visible'}, offstage: $e2eOffstage');
   runApp(const App());
 }"""
 
@@ -77,6 +82,15 @@ PROBE_BUTTON = """                    // E2E-TEMP: always-enabled controller pro
                       },
                       child: const Text('Probe'),
                     ),
+                    // E2E-TEMP: reload without restarting the Flutter app.
+                    TextButton(
+                      onPressed: () {
+                        _isSolved.value = false;
+                        _controller.reload();
+                        debugPrint('called: reload done');
+                      },
+                      child: const Text('Reload'),
+                    ),
 """
 
 EDITS = [
@@ -87,12 +101,22 @@ EDITS = [
     ),
     ("    // useInvisibleMode: true,\n", "    useInvisibleMode: e2eInvisible,\n"),
     (
-        "debugPrint('called: onNavigationRequest: $url');",
-        "debugPrint('called: onNavigationRequest: ${Uri.tryParse(url)?.host}');",
+        "  bool _onNavigationRequest(String url) {\n",
+        "  bool _onNavigationRequest(String url) {\n"
+        "    // E2E-TEMP: host-only log; preserve external launch unless blocked.\n"
+        "    debugPrint('called: onNavigationRequest: ${Uri.tryParse(url)?.host}');\n"
+        "    if (e2eBlockNavigation) return false;\n",
     ),
     (
-        "return !url.contains('yandex.cloud');",
-        "return !e2eBlockNavigation && !url.contains('yandex.cloud');",
+        "              child: YandexSmartCaptcha(\n",
+        "              // E2E-TEMP: test initialization without a painted platform view.\n"
+        "              child: Offstage(\n"
+        "                offstage: e2eOffstage,\n"
+        "                child: YandexSmartCaptcha(\n",
+    ),
+    (
+        "              ),\n            ),\n            Padding(\n",
+        "                ),\n              ),\n            ),\n            Padding(\n",
     ),
     (
         "            Padding(\n              padding: const EdgeInsets.all(16),\n",

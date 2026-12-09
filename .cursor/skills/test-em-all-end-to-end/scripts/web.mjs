@@ -5,11 +5,12 @@
 //   state                         print the E2E event history and button states
 //   wait TEXT [COUNT] [SECONDS]   poll state until TEXT occurs COUNT times (default 1, 30 s);
 //                                 TEXT is an event (onCaptchaReady) or a button state (Reset=enabled)
-//   tap LABEL                     click Execute, Reset, Destroy, or Probe
+//                                 "pre-ready" requires a runtime marker, no ready event, and all three disabled
+//   tap LABEL                     semantic click on Execute, Reset, Destroy, Probe, or Reload (bypasses overlay)
 //   checkbox                      click the SmartCaptcha checkbox
 //   click X Y                     click at viewport coordinates
 //   shot FILE                     save a screenshot (may show the challenge; never share it unredacted)
-//   block [SECONDS]               Chrome only: block SmartCaptcha hosts, reload, and hold the session
+//   block [SECONDS] [URL]         Chrome only: block SmartCaptcha, navigate (or reload), and hold the session
 //   reload                        Chrome only: reload, bypassing the cache
 //   window WIDTH HEIGHT           Chrome only: resize the browser window
 //   end                           Safari only: end the WebDriver session
@@ -27,7 +28,7 @@ const PORTS = {
   firefox: process.env.E2E_FIREFOX_PORT || '9334',
   safari: process.env.E2E_SAFARI_PORT || '9335',
 };
-const LABELS = ['Execute', 'Reset', 'Destroy', 'Probe'];
+const LABELS = ['Execute', 'Reset', 'Destroy', 'Probe', 'Reload'];
 const BLOCKED_HOSTS = ['*smartcaptcha.cloud.yandex.ru*', '*smartcaptcha.yandexcloud.net*'];
 
 const [, , browser, cmd, ...args] = process.argv;
@@ -60,10 +61,11 @@ const STATE_JS = `(() => {
 const TAP_JS = (target) => `(() => {
   for (const b of document.querySelectorAll('[role=button]')) {
     if ((b.getAttribute('aria-label') || b.textContent || '').trim() !== ${JSON.stringify(target)}) continue;
-    const r = b.getBoundingClientRect();
-    return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    if (b.getAttribute('aria-disabled') === 'true') return 'disabled';
+    b.click();
+    return 'clicked';
   }
-  return 'null';
+  return 'not found';
 })()`;
 
 // Finds the checkbox iframe by size and returns its geometry and frame index, never its src.
@@ -136,6 +138,7 @@ async function chrome() {
   const target = targets.find((t) => t.type === 'page' && t.id === targetId);
   if (!target?.webSocketDebuggerUrl) throw new Error('run-owned Chrome page not found');
   const c = await connect(target.webSocketDebuggerUrl);
+  await c.send('Page.bringToFront');
   const click = async (x, y) => {
     for (const type of ['mousePressed', 'mouseReleased']) {
       await c.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
@@ -157,13 +160,37 @@ async function chrome() {
     // CDP input reaches cross-origin iframes at viewport coordinates.
     clickCheckbox: (p) => click(p.x, p.y),
     extra: {
-      block: async (seconds = '120') => {
+      block: async (seconds = '120', url) => {
         if (!/^\d+$/.test(seconds) || +seconds < 1 || +seconds > 3600) throw new Error('invalid block duration');
         await c.send('Network.enable');
-        await c.send('Network.setBlockedURLs', { urls: BLOCKED_HOSTS });
-        await reload();
-        console.log('blocking');
-        await sleep(+seconds * 1000);
+        let timer;
+        let stop;
+        try {
+          await c.send('Network.setBlockedURLs', { urls: BLOCKED_HOSTS });
+          const hold = new Promise((resolve) => {
+            stop = resolve;
+            process.once('SIGINT', stop);
+            process.once('SIGTERM', stop);
+            timer = setTimeout(resolve, +seconds * 1000);
+          });
+          console.log('blocking');
+          if (url) {
+            const response = await c.send('Page.navigate', { url });
+            if (response.result?.errorText) throw new Error('Page.navigate failed');
+          } else {
+            await reload();
+          }
+          await hold;
+        } finally {
+          clearTimeout(timer);
+          if (stop) {
+            process.removeListener('SIGINT', stop);
+            process.removeListener('SIGTERM', stop);
+          }
+          await c.send('Network.setBlockedURLs', { urls: [] });
+          await c.send('Network.disable');
+          console.log('unblocked');
+        }
       },
       reload,
       // Emulation overrides end with the CDP session; window bounds persist.
@@ -185,6 +212,7 @@ async function firefox() {
     return contexts[0];
   };
   const context = (await top()).context;
+  await c.send('browsingContext.activate', { context });
   const perform = async (ctx, x, y) => {
     const r = await c.send('input.performActions', { context: ctx, actions: pointer(x, y) });
     return r;
@@ -257,7 +285,7 @@ async function safari() {
 async function state(d) {
   const raw = JSON.parse(await d.eval(STATE_JS));
   const events = raw.events;
-  const allowed = /^(?:called: (?:probe done|onCaptchaReady|onChallengeShown|onChallengeHidden|onTokenExpired|onNetworkError|onJavaScriptError|onNavigationRequest|onChallengeSolved, token non-null: (?:true|false))|Wasm: (?:true|false))$/;
+  const allowed = /^(?:called: (?:probe done|reload done|onCaptchaReady|onChallengeShown|onChallengeHidden|onTokenExpired|onNetworkError|onJavaScriptError|onNavigationRequest|onChallengeSolved, token non-null: (?:true|false))|Wasm: (?:true|false)|Mode: (?:visible|invisible), offstage: (?:true|false))$/;
   if (typeof events !== 'string' || (events !== '(no E2E text)' &&
       (!events.startsWith('E2E:') || events.slice(4).trim().split(' | ').some((event) => event && !allowed.test(event))))) {
     throw new Error('invalid event history');
@@ -274,6 +302,10 @@ async function state(d) {
 }
 
 function count(s, text) {
+  if (text === 'pre-ready') {
+    return /Wasm: (true|false)/.test(s.events) && !s.events.includes('onCaptchaReady') &&
+      ['Execute', 'Reset', 'Destroy'].every((label) => s.buttons[label] === 'disabled') ? 1 : 0;
+  }
   const haystack = `${s.events} ${Object.entries(s.buttons).map(([k, v]) => `${k}=${v}`).join(' ')}`;
   return haystack.split(text).length - 1;
 }
@@ -304,16 +336,22 @@ try {
     const ok = count(s, text) >= +min;
     console.log(`${ok ? 'ok' : 'timeout'}: ${JSON.stringify(s)}`);
     if (!ok) exitCode = 1;
-  } else if (cmd === 'tap' || cmd === 'checkbox') {
+  } else if (cmd === 'tap') {
+    if (!LABELS.includes(args[0])) throw new Error('unknown control label');
     await state(d);
-    const p = JSON.parse(await d.eval(cmd === 'tap' ? TAP_JS(args[0]) : CHECKBOX_JS));
-    const name = cmd === 'tap' ? args[0] : 'checkbox';
+    const result = await d.eval(TAP_JS(args[0]));
+    if (!['clicked', 'disabled', 'not found'].includes(result)) throw new Error('invalid tap result');
+    console.log(`${args[0]} ${result}`);
+    if (result !== 'clicked') exitCode = 1;
+  } else if (cmd === 'checkbox') {
+    await state(d);
+    const p = JSON.parse(await d.eval(CHECKBOX_JS));
     if (!p) {
-      console.log(`${name} not found`);
+      console.log('checkbox not found');
       exitCode = 1;
     } else {
-      await (cmd === 'tap' ? d.click(p.x, p.y) : d.clickCheckbox(p));
-      console.log(`clicked ${name} at ${Math.round(p.x)},${Math.round(p.y)}`);
+      await d.clickCheckbox(p);
+      console.log(`clicked checkbox at ${Math.round(p.x)},${Math.round(p.y)}`);
     }
   } else if (cmd === 'click') {
     await d.click(+args[0], +args[1]);
