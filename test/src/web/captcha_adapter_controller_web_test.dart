@@ -588,12 +588,40 @@ void main() {
 
       document.body!.append(container);
       addTearDown(() => container.remove());
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
+      // The attachment is reported by a real browser frame, and rendering
+      // then resumes in the fake-async zone, which only advances on pump.
+      await _settleFrames(tester);
+      await tester.pump();
 
       expect(renderedWhileConnected, equals([true]));
       expect(controller.isReady.value, isTrue);
+    },
+  );
+
+  testWidgets(
+    'does not request animation frames while the container is detached',
+    (tester) async {
+      _installReadySmartCaptcha();
+      final controller = _createController();
+      addTearDown(controller.dispose);
+
+      final original = _globalThis.requestAnimationFrame;
+      var frameRequests = 0;
+      _globalThis.requestAnimationFrame = ((JSFunction callback) {
+        frameRequests++;
+        return original.callAsFunction(_globalThis, callback);
+      }).toJS;
+      addTearDown(() => _globalThis.requestAnimationFrame = original);
+
+      controller.attachContainer(
+        document.createElement('div') as HTMLDivElement,
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+
+      expect(frameRequests, isZero);
+      expect(controller.isReady.value, isFalse);
     },
   );
 
@@ -969,6 +997,10 @@ extension type _GlobalThis._(JSObject _) implements JSObject {
 
   @JS('smartCaptcha')
   external set smartCaptcha(JSObject? value);
+
+  external JSFunction get requestAnimationFrame;
+
+  external set requestAnimationFrame(JSFunction value);
 }
 
 extension type _FakeSmartCaptcha._(JSObject _) implements JSObject {

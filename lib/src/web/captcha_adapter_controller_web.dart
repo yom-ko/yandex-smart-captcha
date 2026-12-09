@@ -26,6 +26,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
   JSNumber? _widgetId;
   HTMLDivElement? _container;
   ResizeObserver? _resizeObserver;
+  Completer<void>? _containerConnected;
 
   bool _isDisposed = false;
   bool _domReady = false;
@@ -70,9 +71,9 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
   /// The child is left unstyled so the script fully owns its size,
   /// which is then observed and exposed through [contentHeight].
   ///
-  /// If called again with a different [host] – for example, when the
-  /// platform view element is recreated while this controller survives –
-  /// the already-rendered SmartCaptcha container is moved into the new
+  /// If called again with a different [host] (e.g., when the platform
+  /// view element is recreated while this controller survives), the
+  /// already-rendered SmartCaptcha container is moved into the new
   /// host instead of being re-rendered from scratch.
   void attachContainer(HTMLDivElement host) {
     if (_isDisposed || config.useInvisibleMode) return;
@@ -96,11 +97,19 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     _initialize();
   }
 
+  /// Follows the size of [container] to update [contentHeight] and detect
+  /// when the container gets attached to the document.
+  ///
+  /// A detached container has no size, so attaching it to the rendered
+  /// document is reported as a resize.
   void _observeHeight(HTMLDivElement container) {
     _resizeObserver = ResizeObserver(
       ((JSArray<ResizeObserverEntry> entries, ResizeObserver _) {
+        if (_isDisposed) return;
+        if (container.isConnected) _completeContainerConnected();
+
         final sizes = entries.toDart.lastOrNull?.borderBoxSize.toDart;
-        if (_isDisposed || sizes == null || sizes.isEmpty) return;
+        if (sizes == null || sizes.isEmpty) return;
 
         final height = sizes.first.blockSize;
         if (height > 0) _contentHeight.value = height;
@@ -184,12 +193,20 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     }
   }
 
-  Future<void> _waitUntilContainerConnected() async {
-    while (!_isDisposed && _container?.isConnected == false) {
-      final completer = Completer<void>();
-      window.requestAnimationFrame(((JSNumber _) => completer.complete()).toJS);
-      await completer.future;
+  /// Completes once the container is attached to the document,
+  /// as reported by the observer set up in [_observeHeight],
+  /// or once this controller is disposed.
+  Future<void> _waitUntilContainerConnected() {
+    if (_isDisposed || _container?.isConnected != false) {
+      return Future<void>.value();
     }
+    return (_containerConnected ??= Completer<void>()).future;
+  }
+
+  void _completeContainerConnected() {
+    final connected = _containerConnected;
+    _containerConnected = null;
+    connected?.complete();
   }
 
   Future<void> _setupDom() async {
@@ -266,6 +283,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
 
     _resizeObserver?.disconnect();
     _resizeObserver = null;
+    _completeContainerConnected();
 
     _destroyJSWidget();
     if (config.useInvisibleMode) _container?.remove();
