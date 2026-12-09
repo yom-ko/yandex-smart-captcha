@@ -1,4 +1,15 @@
 <!-- markdownlint-disable MD041 MD022 MD032 -->
+## 10.0.0
+- **POTENTIALLY BREAKING CHANGES:**
+  - Native: main-frame navigation away from SmartCaptcha is now blocked by default. To open a link externally without replacing SmartCaptcha, launch it from `onNavigationRequest` and return `false`. Return `true` only to allow the link to replace the current page in the WebView (this resets `CaptchaController.isReady`).
+  - Web: invisible SmartCaptcha no longer reserves space and starts loading as soon as the widget mounts, even off-screen.
+  - Empty or whitespace-only `clientKey` values and invalid native `baseUrl` values now throw `ArgumentError` in all builds. Mount the widget with a non-blank client key and omit `baseUrl` or provide an absolute HTTP(S) URL with a host.
+- Add `CaptchaController.reload()` to restart SmartCaptcha after a network or JavaScript error, or after calling `destroy()`.
+- Native: Recreate the WebView when its content process exits and invoke `onCaptchaReady` again once SmartCaptcha is ready. Validate bridge events against the current instance.
+- Web: Wait for the visible widget's container to connect to the document without polling each animation frame.
+- Update the example to retry failed loads and open SmartCaptcha links externally.
+- Improve and expand test coverage and documentation.
+
 ## 9.0.5
 - Update the example app's dependencies.
 - Improve the README.
