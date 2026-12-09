@@ -38,6 +38,8 @@ On the web, `YandexSmartCaptcha` provides a host element for the Yandex SmartCap
 
 > **Note:** The height of `YandexSmartCaptcha` is calculated by the SmartCaptcha script and cannot be set directly. The resulting height is usually appropriate, but you can further adjust the widget's displayed size using `Transform.scale`, if needed.
 
+In invisible mode, `YandexSmartCaptcha` takes no space on the web, and SmartCaptcha loads as soon as the widget is mounted, regardless of where it's placed or whether it's visible on screen. The DPN badge is positioned relative to the browser window.
+
 Certain `CaptchaConfig`/`YandexSmartCaptcha` parameters (marked with `*` in the tables below) are only applicable to native platforms and have no effect on web. All other parameters, callbacks, and `CaptchaController` members remain available.
 
 The web implementation is compatible with [WebAssembly (Wasm)](https://webassembly.org/).

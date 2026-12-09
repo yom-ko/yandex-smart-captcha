@@ -13,8 +13,6 @@ import 'captcha_script_loader_web.dart';
 final class CaptchaAdapterController implements CaptchaPlatformController {
   // Mirrors the script's default height of a visible widget.
   static const _visibleHeight = 118.0;
-  // Invisible widget keeps a minimal slot to stay in the DOM.
-  static const _invisibleHeight = 1.0;
 
   static const _styleId = 'package-ysc-spinner-hider';
   static var _styleUsers = 0;
@@ -33,21 +31,41 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
   bool _domReady = false;
 
   final _isReady = ValueNotifier<bool>(false);
-  final ValueNotifier<double> _contentHeight;
+  final _contentHeight = ValueNotifier<double>(_visibleHeight);
 
   @override
   ValueListenable<bool> get isReady => _isReady;
   ValueListenable<double> get contentHeight => _contentHeight;
 
+  /// Creates the controller and, in the invisible mode, starts rendering
+  /// SmartCaptcha right away.
+  ///
+  /// An invisible widget has no on-page UI of its own, so it is rendered
+  /// into a hidden container attached to the document body rather than
+  /// into a platform view host. This way, it doesn't depend on whether
+  /// or when Flutter paints the widget (e.g., while it's off-screen).
   CaptchaAdapterController({
     required this.config,
     required this.callbacks,
     String? baseUrl,
-  }) : _contentHeight = ValueNotifier<double>(
-          config.useInvisibleMode ? _invisibleHeight : _visibleHeight,
-        );
+  }) {
+    if (!config.useInvisibleMode) return;
 
-  /// Renders SmartCaptcha into a dedicated child of [host].
+    final container = document.createElement('div') as HTMLDivElement
+      ..id = _containerId
+      ..style.position = 'fixed'
+      ..style.top = '0'
+      ..style.left = '0'
+      ..style.width = '0'
+      ..style.height = '0'
+      ..style.overflow = 'hidden';
+    document.body!.appendChild(container);
+    _container = container;
+
+    _initialize();
+  }
+
+  /// Renders the visible SmartCaptcha widget into a dedicated child of [host].
   ///
   /// The child is left unstyled so the script fully owns its size,
   /// which is then observed and exposed through [contentHeight].
@@ -57,7 +75,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
   /// the already-rendered SmartCaptcha container is moved into the new
   /// host instead of being re-rendered from scratch.
   void attachContainer(HTMLDivElement host) {
-    if (_isDisposed) return;
+    if (_isDisposed || config.useInvisibleMode) return;
 
     host
       ..style.width = '100%'
@@ -250,6 +268,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     _resizeObserver = null;
 
     _destroyJSWidget();
+    if (config.useInvisibleMode) _container?.remove();
     _contentHeight.dispose();
     _isReady.dispose();
     _cleanupDom();

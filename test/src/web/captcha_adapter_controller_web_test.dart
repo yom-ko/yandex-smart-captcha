@@ -4,6 +4,15 @@ library;
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:flutter/widgets.dart'
+    show
+        Center,
+        Directionality,
+        HtmlElementView,
+        Offstage,
+        Size,
+        SizedBox,
+        TextDirection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart';
 import 'package:yandex_smart_captcha/src/captcha_platform_controller.dart';
@@ -79,7 +88,6 @@ void main() {
           clientKey: 'client-key',
           language: CaptchaLanguage.en,
           alwaysShowChallenge: true,
-          useInvisibleMode: true,
           hideBadge: true,
           useWebViewMode: true,
         ),
@@ -114,7 +122,7 @@ void main() {
       expect(optionsObject.sitekey, equals('client-key'));
       expect(optionsObject.hl, equals('en'));
       expect(optionsObject.test, isTrue);
-      expect(optionsObject.invisible, isTrue);
+      expect(optionsObject.invisible, isFalse);
       expect(optionsObject.hideShield, isTrue);
       expect(optionsObject.webview, isFalse);
 
@@ -151,6 +159,110 @@ void main() {
       expect(destroyCalls, equals(1));
 
       controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'renders in the invisible mode into a hidden body container without a host',
+    (tester) async {
+      var renderedContainerId = '';
+      bool? invisibleOption;
+      var executeCalls = 0;
+      final smartCaptcha = _FakeSmartCaptcha._(JSObject());
+      smartCaptcha.render = ((String containerId, JSObject options) {
+        renderedContainerId = containerId;
+        invisibleOption = _SmartCaptchaOptions._(options).invisible;
+        return 1.toJS;
+      }).toJS;
+      smartCaptcha.subscribe =
+          ((JSNumber _, String __, JSFunction ___) {}).toJS;
+      smartCaptcha.execute = (([JSNumber? _]) => executeCalls++).toJS;
+      smartCaptcha.destroy = (([JSNumber? _]) {}).toJS;
+      _setSmartCaptcha(smartCaptcha._);
+
+      var readyCalls = 0;
+      final controller = CaptchaAdapterController(
+        config: const CaptchaConfig(
+          clientKey: 'client-key',
+          useInvisibleMode: true,
+        ),
+        callbacks: CaptchaAdapterCallbacks(
+          onChallengeSolved: (_) {},
+          onCaptchaReady: () => readyCalls++,
+        ),
+      );
+      addTearDown(controller.dispose);
+      await tester.pump();
+
+      expect(readyCalls, equals(1));
+      expect(controller.isReady.value, isTrue);
+      expect(invisibleOption, isTrue);
+      final container = document.getElementById(renderedContainerId)!;
+      expect(container.parentElement, jsIdentical(document.body));
+      final style = window.getComputedStyle(container);
+      expect(style.position, equals('fixed'));
+      expect(style.width, equals('0px'));
+      expect(style.height, equals('0px'));
+
+      await controller.execute();
+      expect(executeCalls, equals(1));
+
+      final host = _createContainer();
+      controller.attachContainer(host);
+      expect(host.childElementCount, isZero);
+      expect(container.parentElement, jsIdentical(document.body));
+
+      controller.dispose();
+      expect(container.isConnected, isFalse);
+    },
+  );
+
+  testWidgets(
+    'becomes ready in the invisible mode without painting a platform view',
+    (tester) async {
+      _installReadySmartCaptcha();
+      var readyCalls = 0;
+      final controller = CaptchaController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Offstage(
+            child: Center(
+              child: YandexSmartCaptcha(
+                config: const CaptchaConfig(
+                  clientKey: 'client-key',
+                  useInvisibleMode: true,
+                ),
+                controller: controller,
+                onChallengeSolved: (_) {},
+                onCaptchaReady: () => readyCalls++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(readyCalls, equals(1));
+      expect(controller.isReady.value, isTrue);
+      expect(
+        find.byType(HtmlElementView, skipOffstage: false),
+        findsNothing,
+      );
+      expect(
+        tester.getSize(
+          find.byType(YandexSmartCaptcha, skipOffstage: false),
+        ),
+        equals(Size.zero),
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      expect(
+        document.querySelectorAll('[id^="package-ysc-container-"]').length,
+        isZero,
+      );
     },
   );
 
@@ -659,21 +771,12 @@ void main() {
   );
 
   testWidgets(
-    'reserves the default height, or a minimal one in the invisible mode, up front',
+    'reserves the default height up front',
     (tester) async {
-      final visible = _createController();
-      addTearDown(visible.dispose);
-      final invisible = CaptchaAdapterController(
-        config: const CaptchaConfig(
-          clientKey: 'client-key',
-          useInvisibleMode: true,
-        ),
-        callbacks: CaptchaAdapterCallbacks(onChallengeSolved: (_) {}),
-      );
-      addTearDown(invisible.dispose);
+      final controller = _createController();
+      addTearDown(controller.dispose);
 
-      expect(visible.contentHeight.value, equals(118));
-      expect(invisible.contentHeight.value, equals(1));
+      expect(controller.contentHeight.value, equals(118));
     },
   );
 

@@ -130,6 +130,8 @@ final class CaptchaController {
 /// On Android and iOS, it hosts SmartCaptcha in a native WebView. On the web,
 /// it renders SmartCaptcha into a browser DOM element at this widget's location
 /// and sizes itself to the height reported by the underlying HTML element.
+/// In invisible mode on the web, it takes no space and SmartCaptcha is loaded
+/// as soon as the widget is mounted, even if the widget is off-screen.
 /// The challenge UI / overlay are fully controlled by Yandex.
 class YandexSmartCaptcha extends StatefulWidget {
   /// The configuration for this SmartCaptcha instance.

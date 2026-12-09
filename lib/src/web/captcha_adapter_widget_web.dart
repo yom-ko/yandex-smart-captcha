@@ -17,6 +17,8 @@ final class CaptchaAdapterWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (controller.config.useInvisibleMode) return const SizedBox.shrink();
+
     return ValueListenableBuilder<double>(
       valueListenable: controller.contentHeight,
       child: HtmlElementView.fromTagName(
