@@ -195,7 +195,8 @@ class YandexSmartCaptcha extends StatefulWidget {
   ///
   /// Called only for main-frame navigations away from the SmartCaptcha document,
   /// such as the links in the widget's help menu. SmartCaptcha's own iframes
-  /// and the initial `about:blank` or [baseUrl] document are always allowed.
+  /// and the initial `about:blank` or [baseUrl] document are always allowed,
+  /// while URLs that [Uri.parse] cannot parse are always blocked.
   ///
   /// An allowed request replaces SmartCaptcha with the new page, so
   /// [CaptchaController.isReady] becomes `false`. On Android, the callback is
@@ -203,7 +204,7 @@ class YandexSmartCaptcha extends StatefulWidget {
   /// outside the app instead, use the `url_launcher` package and return `false`.
   ///
   /// Ignored on the web, where the browser controls navigation.
-  final bool Function(String url)? onNavigationRequest;
+  final bool Function(Uri url)? onNavigationRequest;
 
   /// An optional controller for programmatically interacting with the SmartCaptcha instance.
   final CaptchaController? controller;

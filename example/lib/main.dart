@@ -89,10 +89,8 @@ class _HomePageState extends State<HomePage> {
       );
   }
 
-  bool _onNavigationRequest(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri != null &&
-        uri.host.isNotEmpty &&
+  bool _onNavigationRequest(Uri uri) {
+    if (uri.host.isNotEmpty &&
         (uri.isScheme('http') || uri.isScheme('https'))) {
       unawaited(_openExternalLink(uri));
     } else {

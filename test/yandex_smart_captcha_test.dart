@@ -51,7 +51,7 @@ void main() {
     VoidCallback? onTokenExpired,
     VoidCallback? onNetworkError,
     VoidCallback? onJavaScriptError,
-    bool Function(String url)? onNavigationRequest,
+    bool Function(Uri url)? onNavigationRequest,
     CaptchaController? controller,
     String? baseUrl,
   }) {
@@ -88,7 +88,7 @@ void main() {
     VoidCallback? onTokenExpired,
     VoidCallback? onNetworkError,
     VoidCallback? onJavaScriptError,
-    bool Function(String url)? onNavigationRequest,
+    bool Function(Uri url)? onNavigationRequest,
     CaptchaController? controller,
     String? baseUrl,
   }) async {
@@ -753,7 +753,7 @@ void main() {
       void onTokenExpired() {}
       void onNetworkError() {}
       void onJavaScriptError() {}
-      bool onNavigationRequest(String url) => true;
+      bool onNavigationRequest(Uri url) => true;
       final controller = CaptchaController();
       const baseUrl = 'https://example.com';
 
@@ -1067,7 +1067,7 @@ void main() {
       testWidgets(
         'uses the navigation callback decision and URL',
         (tester) async {
-          String? requestedUrl;
+          Uri? requestedUrl;
           final webViewController = await pumpCaptcha(
             tester,
             config: createConfig(),
@@ -1088,7 +1088,11 @@ void main() {
             ),
           );
 
-          expect(requestedUrl, equals('https://captcha.example/path'));
+          expect(
+            requestedUrl,
+            equals(Uri.parse('https://captcha.example/path')),
+          );
+          expect(requestedUrl, isNot(isA<WebUri>()));
           expect(policy, equals(NavigationActionPolicy.CANCEL));
         },
       );
@@ -1096,7 +1100,7 @@ void main() {
       testWidgets(
         'always allows subframe and initial document navigations',
         (tester) async {
-          final requestedUrls = <String>[];
+          final requestedUrls = <Uri>[];
           final webViewController = await pumpCaptcha(
             tester,
             config: createConfig(),
@@ -1154,7 +1158,10 @@ void main() {
             await navigate('https://example.com/other', isForMainFrame: true),
             equals(NavigationActionPolicy.CANCEL),
           );
-          expect(requestedUrls, equals(['https://example.com/other']));
+          expect(
+            requestedUrls,
+            equals([Uri.parse('https://example.com/other')]),
+          );
         },
       );
     });

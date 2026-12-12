@@ -72,21 +72,14 @@ void main() {
     expect(captcha.controller!.isReady.value, isTrue);
   });
 
-  testWidgets('blocks unsupported and malformed links without launching', (
-    tester,
-  ) async {
+  testWidgets('blocks unsupported links without launching', (tester) async {
     await tester.pumpWidget(const App());
     final navigate = tester
         .widget<YandexSmartCaptcha>(find.byType(YandexSmartCaptcha))
         .onNavigationRequest!;
 
-    for (final url in [
-      'tel:123',
-      '/relative',
-      'https://',
-      'https://[invalid',
-    ]) {
-      expect(navigate(url), isFalse, reason: url);
+    for (final url in ['tel:123', '/relative', 'https://']) {
+      expect(navigate(Uri.parse(url)), isFalse, reason: url);
     }
     expect(launcher.requests, isEmpty);
   });
@@ -104,7 +97,7 @@ void main() {
           find.byType(YandexSmartCaptcha),
         );
 
-        expect(captcha.onNavigationRequest!(privacyNotice), isFalse);
+        expect(captcha.onNavigationRequest!(Uri.parse(privacyNotice)), isFalse);
         await tester.pump();
 
         expect(

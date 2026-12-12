@@ -115,13 +115,17 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
   }
 
   NavigationActionPolicy decideNavigation(NavigationAction action) {
-    final url = action.request.url?.toString();
     if (!action.isForMainFrame) return NavigationActionPolicy.ALLOW;
-    if (url == null || isInitialDocument(url, initialData.baseUrl)) {
+
+    final url = action.request.url;
+    if (url == null || isInitialDocument(url.toString(), initialData.baseUrl)) {
       return NavigationActionPolicy.ALLOW;
     }
 
-    final isAllowed = callbacks.onNavigationRequest?.call(url) ?? false;
+    if (!url.isValidUri) return NavigationActionPolicy.CANCEL;
+
+    final isAllowed =
+        callbacks.onNavigationRequest?.call(url.uriValue) ?? false;
     if (!isAllowed) return NavigationActionPolicy.CANCEL;
 
     if (!_isDisposed) _isReady.value = false;

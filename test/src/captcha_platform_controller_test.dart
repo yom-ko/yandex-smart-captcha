@@ -42,7 +42,7 @@ void main() {
       callbacks.onNetworkError?.call();
       callbacks.onJavaScriptError?.call();
 
-      final navigationAllowed = callbacks.onNavigationRequest?.call('url');
+      final navigationAllowed = callbacks.onNavigationRequest?.call(Uri());
 
       expect(initialCalls, isEmpty);
       expect(

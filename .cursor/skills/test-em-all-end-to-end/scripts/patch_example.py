@@ -101,10 +101,10 @@ EDITS = [
     ),
     ("    // useInvisibleMode: true,\n", "    useInvisibleMode: e2eInvisible,\n"),
     (
-        "  bool _onNavigationRequest(String url) {\n",
-        "  bool _onNavigationRequest(String url) {\n"
+        "  bool _onNavigationRequest(Uri uri) {\n",
+        "  bool _onNavigationRequest(Uri uri) {\n"
         "    // E2E-TEMP: host-only log; preserve external launch unless blocked.\n"
-        "    debugPrint('called: onNavigationRequest: ${Uri.tryParse(url)?.host}');\n"
+        "    debugPrint('called: onNavigationRequest: ${uri.host}');\n"
         "    if (e2eBlockNavigation) return false;\n",
     ),
     (

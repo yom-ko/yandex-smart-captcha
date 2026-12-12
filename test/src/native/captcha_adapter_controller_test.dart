@@ -292,7 +292,7 @@ void main() {
     });
 
     test('matches the initial document regardless of host casing', () {
-      final requestedUrls = <String>[];
+      final requestedUrls = <Uri>[];
       final controller = createController(
         baseUrl: 'HTTPS://Example.COM',
         callbacks: CaptchaAdapterCallbacks(
@@ -312,6 +312,31 @@ void main() {
           ),
         ),
         NavigationActionPolicy.ALLOW,
+      );
+      expect(requestedUrls, isEmpty);
+
+      controller.dispose();
+    });
+
+    test('blocks unparseable URLs without calling the navigation callback', () {
+      final requestedUrls = <Uri>[];
+      final controller = createController(
+        callbacks: CaptchaAdapterCallbacks(
+          onChallengeSolved: (_) {},
+          onNavigationRequest: (url) {
+            requestedUrls.add(url);
+            return true;
+          },
+        ),
+      );
+      final url = WebUri('intent://not:valid_uri');
+      expect(url.isValidUri, isFalse);
+
+      expect(
+        controller.decideNavigation(
+          NavigationAction(request: URLRequest(url: url), isForMainFrame: true),
+        ),
+        NavigationActionPolicy.CANCEL,
       );
       expect(requestedUrls, isEmpty);
 

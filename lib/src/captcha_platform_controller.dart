@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 typedef ChallengeSolvedCallback = void Function(String? token);
-typedef NavigationRequestCallback = bool Function(String url);
+typedef NavigationRequestCallback = bool Function(Uri url);
 
 abstract interface class CaptchaPlatformController {
   ValueListenable<bool> get isReady;

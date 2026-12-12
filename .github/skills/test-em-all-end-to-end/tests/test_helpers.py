@@ -24,13 +24,13 @@ class HelperTests(unittest.TestCase):
             )
             self.assertEqual(result.stdout.strip(), 'ok')
             patched = target.read_text()
-            self.assertIn("debugPrint('called: onNavigationRequest: ${Uri.tryParse(url)?.host}');", patched)
+            self.assertIn("debugPrint('called: onNavigationRequest: ${uri.host}');", patched)
             self.assertLess(patched.index('if (e2eBlockNavigation) return false;'),
                             patched.index('unawaited(_openExternalLink(uri));'))
             self.assertIn('return false;\n  }\n\n  Future<void> _openExternalLink', patched)
             self.assertIn("_controller.reload();\n                        debugPrint('called: reload done');", patched)
             self.assertIn('offstage: e2eOffstage', patched)
-            self.assertNotIn("debugPrint('called: onNavigationRequest: $url');", patched)
+            self.assertNotIn("debugPrint('called: onNavigationRequest: $uri');", patched)
             for name, value in (('invisible', 'true'), ('offstage', 'true'), ('block_nav', 'true')):
                 subprocess.run(command + ['set', str(target), name, value], check=True,
                                text=True, capture_output=True)
@@ -40,7 +40,7 @@ class HelperTests(unittest.TestCase):
         source = (SKILL.parents[2] / 'example' / 'lib' / 'main.dart').read_text()
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / 'main.dart'
-            source = source.replace('  bool _onNavigationRequest(String url) {', '')
+            source = source.replace('  bool _onNavigationRequest(Uri uri) {', '')
             target.write_text(source)
             result = subprocess.run(
                 ['python3', '-B', str(SCRIPTS / 'patch_example.py'), 'apply', str(target)],
