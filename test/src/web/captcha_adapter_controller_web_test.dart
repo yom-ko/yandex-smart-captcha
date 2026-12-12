@@ -128,6 +128,8 @@ void main() {
 
       optionsObject.callback.callAsFunction(null, 'token'.toJS);
       expect(solvedToken, equals('token'));
+      optionsObject.callback.callAsFunction(null, ''.toJS);
+      expect(solvedToken, isNull);
 
       subscriptions['challenge-visible']!.callAsFunction(null);
       subscriptions['challenge-hidden']!.callAsFunction(null);

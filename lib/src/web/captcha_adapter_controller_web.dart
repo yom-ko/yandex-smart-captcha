@@ -169,7 +169,8 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
 
   void _onChallengeSolved(JSString? token) {
     if (_isDisposed) return;
-    callbacks.onChallengeSolved(token?.toDart);
+    final value = token?.toDart;
+    callbacks.onChallengeSolved(value?.isEmpty == true ? null : value);
   }
 
   void _handleEvent(CaptchaEvent event) {

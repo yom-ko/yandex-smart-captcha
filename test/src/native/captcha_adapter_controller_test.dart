@@ -227,6 +227,7 @@ void main() {
       wvController.emit(CaptchaEvent.challengeShown.name);
       wvController.emit(CaptchaEvent.challengeHidden.name);
       wvController.emit(CaptchaEvent.challengeSolved.name, ['token']);
+      wvController.emit(CaptchaEvent.challengeSolved.name, ['']);
       wvController.emit(CaptchaEvent.challengeSolved.name, ['null']);
       wvController.emit(CaptchaEvent.challengeSolved.name);
       wvController.emit(CaptchaEvent.tokenExpired.name);
@@ -237,7 +238,7 @@ void main() {
       expect(readyCalls, 1);
       expect(shownCalls, 1);
       expect(hiddenCalls, 1);
-      expect(solvedTokens, equals(['token', null, null]));
+      expect(solvedTokens, equals(['token', null, null, null]));
       expect(expiredCalls, 1);
       expect(networkErrorCalls, 1);
       expect(javaScriptErrorCalls, 1);

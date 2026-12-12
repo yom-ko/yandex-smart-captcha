@@ -101,7 +101,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
         callbacks.onChallengeHidden?.call();
       case CaptchaEvent.challengeSolved:
         var token = args.firstOrNull?.toString();
-        token = token == 'null' ? null : token;
+        token = token == 'null' || token?.isEmpty == true ? null : token;
         callbacks.onChallengeSolved(token);
       case CaptchaEvent.tokenExpired:
         callbacks.onTokenExpired?.call();

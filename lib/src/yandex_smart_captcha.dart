@@ -139,7 +139,8 @@ class YandexSmartCaptcha extends StatefulWidget {
 
   /// Called when the user successfully solves a challenge.
   ///
-  /// Provides the verification token string. May be `null` if token extraction fails.
+  /// Provides the verification token. A token extraction failure
+  /// (e.g., resulting in an empty token string) is reported as `null`.
   final void Function(String? token) onChallengeSolved;
 
   /// The background color of the widget container on native platforms.
