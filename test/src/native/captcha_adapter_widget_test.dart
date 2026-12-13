@@ -98,7 +98,7 @@ void main() {
           callbacks: CaptchaAdapterCallbacks(
             onChallengeSolved: (_) {},
             onNetworkError: () => reportedErrors.add(CaptchaEvent.networkError),
-            onJavaScriptError: () =>
+            onJavaScriptError: (_) =>
                 reportedErrors.add(CaptchaEvent.javaScriptError),
           ),
         );

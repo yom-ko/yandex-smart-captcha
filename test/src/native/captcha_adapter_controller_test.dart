@@ -169,7 +169,7 @@ void main() {
           onChallengeHidden: () => hiddenCalls++,
           onTokenExpired: () => expiredCalls++,
           onNetworkError: () => networkErrorCalls++,
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: (_) => javaScriptErrorCalls++,
         ),
       );
       final wvController = attachWebView(controller);
@@ -198,11 +198,11 @@ void main() {
     });
 
     test('reports WebView evaluation failures as JavaScript errors', () async {
-      var javaScriptErrorCalls = 0;
+      final errors = <CaptchaJavaScriptError>[];
       final controller = createController(
         callbacks: CaptchaAdapterCallbacks(
           onChallengeSolved: (_) {},
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: errors.add,
         ),
       );
       final wvController = attachWebView(controller)
@@ -213,9 +213,37 @@ void main() {
       await controller.reset();
       await controller.destroy();
 
-      expect(javaScriptErrorCalls, 3);
+      expect(errors, hasLength(3));
+      expect(errors.map((error) => error.message),
+          everyElement(contains('evaluation failed')));
       expect(controller.isReady.value, isFalse);
 
+      controller.dispose();
+    });
+
+    test('reports absent JavaScript error metadata without inventing values',
+        () {
+      final errors = <CaptchaJavaScriptError>[];
+      final controller = createController(
+        callbacks: CaptchaAdapterCallbacks(
+          onChallengeSolved: (_) {},
+          onJavaScriptError: errors.add,
+        ),
+      );
+      final webView = attachWebView(controller);
+      webView.emit(CaptchaEvent.javaScriptError.name);
+      webView.emit(CaptchaEvent.javaScriptError.name, [
+        {'message': 'failed', 'line': 42.0, 'col': null},
+      ]);
+
+      expect(errors, hasLength(2));
+      expect(errors.first.message, isNull);
+      expect(errors.first.filename, isNull);
+      expect(errors.first.line, isNull);
+      expect(errors.first.col, isNull);
+      expect(errors.last.message, equals('failed'));
+      expect(errors.last.line, equals(42));
+      expect(errors.last.col, isNull);
       controller.dispose();
     });
 

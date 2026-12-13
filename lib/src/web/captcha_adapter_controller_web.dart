@@ -6,6 +6,7 @@ import 'package:web/web.dart';
 
 import '../captcha_config.dart';
 import '../captcha_event.dart';
+import '../captcha_javascript_error.dart';
 import '../captcha_platform_controller.dart';
 import 'captcha_adapter_web.dart';
 import 'captcha_script_loader_web.dart';
@@ -153,11 +154,13 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
         captcha.subscribe(
           _widgetId!,
           event.id,
-          (() => _handleEvent(event)).toJS,
+          (([JSObject? payload]) => _handleEvent(event, payload)).toJS,
         );
       }
-    } catch (_) {
-      callbacks.onJavaScriptError?.call();
+    } catch (error) {
+      callbacks.onJavaScriptError?.call(
+        CaptchaJavaScriptError(message: error.toString()),
+      );
       _destroyJSWidget();
       return _cleanupDom();
     }
@@ -172,7 +175,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     callbacks.onChallengeSolved(value?.isEmpty == true ? null : value);
   }
 
-  void _handleEvent(CaptchaEvent event) {
+  void _handleEvent(CaptchaEvent event, [JSObject? payload]) {
     if (_isDisposed) return;
 
     switch (event) {
@@ -189,7 +192,16 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
       case CaptchaEvent.networkError:
         callbacks.onNetworkError?.call();
       case CaptchaEvent.javaScriptError:
-        callbacks.onJavaScriptError?.call();
+        final details =
+            payload == null ? null : SmartCaptchaJavaScriptError(payload);
+        callbacks.onJavaScriptError?.call(
+          CaptchaJavaScriptError(
+            filename: details?.filename,
+            message: details?.message,
+            col: details?.col,
+            line: details?.line,
+          ),
+        );
     }
   }
 
@@ -253,8 +265,10 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
 
     try {
       method(captcha, _widgetId!);
-    } catch (_) {
-      callbacks.onJavaScriptError?.call();
+    } catch (error) {
+      callbacks.onJavaScriptError?.call(
+        CaptchaJavaScriptError(message: error.toString()),
+      );
     }
   }
 

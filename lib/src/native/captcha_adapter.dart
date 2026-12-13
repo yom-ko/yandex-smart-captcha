@@ -103,14 +103,16 @@ final class SmartCaptcha {
           window.$widgetIdProp = widgetId;
           const events = $eventsJson;
           events.forEach(function (e) {
-            window.smartCaptcha.subscribe(widgetId, e.id, function () {
-              emit(e.name);
+            window.smartCaptcha.subscribe(widgetId, e.id, function (...args) {
+              emit(e.name, ...args);
             });
           });
 
           emit("${CaptchaEvent.captchaReady.name}");
         } catch (e) {
-          emit("${CaptchaEvent.javaScriptError.name}");
+          emit("${CaptchaEvent.javaScriptError.name}", {
+            message: String(e && e.message !== undefined ? e.message : e),
+          });
           return;
         }
       }
@@ -146,7 +148,9 @@ try {
   window.smartCaptcha.$method(window.$widgetIdProp);
 } catch (e) {
   const bridgeNonce = ${_encodeJsValue(bridgeNonce)};
-  window.flutter_inappwebview.callHandler("${CaptchaEvent.javaScriptError.name}", bridgeNonce);
+  window.flutter_inappwebview.callHandler("${CaptchaEvent.javaScriptError.name}", bridgeNonce, {
+    message: String(e && e.message !== undefined ? e.message : e),
+  });
 }''';
 
   static String _encodeJsValue(Object value) => jsonEncode(value)

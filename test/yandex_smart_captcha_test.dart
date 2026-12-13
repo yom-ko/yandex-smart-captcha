@@ -50,7 +50,7 @@ void main() {
     VoidCallback? onChallengeHidden,
     VoidCallback? onTokenExpired,
     VoidCallback? onNetworkError,
-    VoidCallback? onJavaScriptError,
+    void Function(CaptchaJavaScriptError error)? onJavaScriptError,
     bool Function(Uri url)? onNavigationRequest,
     CaptchaController? controller,
     String? baseUrl,
@@ -87,7 +87,7 @@ void main() {
     VoidCallback? onChallengeHidden,
     VoidCallback? onTokenExpired,
     VoidCallback? onNetworkError,
-    VoidCallback? onJavaScriptError,
+    void Function(CaptchaJavaScriptError error)? onJavaScriptError,
     bool Function(Uri url)? onNavigationRequest,
     CaptchaController? controller,
     String? baseUrl,
@@ -752,7 +752,7 @@ void main() {
       void onChallengeHidden() {}
       void onTokenExpired() {}
       void onNetworkError() {}
-      void onJavaScriptError() {}
+      void onJavaScriptError(CaptchaJavaScriptError error) {}
       bool onNavigationRequest(Uri url) => true;
       final controller = CaptchaController();
       const baseUrl = 'https://example.com';
@@ -1279,16 +1279,21 @@ void main() {
 
       testWidgets('calls onJavaScriptError when javaScriptError fires',
           (tester) async {
-        var calls = 0;
+        CaptchaJavaScriptError? receivedError;
         final webViewController = await pumpCaptcha(
           tester,
           config: createConfig(),
-          onJavaScriptError: () => calls++,
+          onJavaScriptError: (error) => receivedError = error,
         );
 
-        webViewController.emit(CaptchaEvent.javaScriptError.name);
+        webViewController.emit(CaptchaEvent.javaScriptError.name, [
+          {'filename': 'captcha.js', 'message': 'failed', 'col': 7, 'line': 42},
+        ]);
 
-        expect(calls, equals(1));
+        expect(receivedError?.filename, equals('captcha.js'));
+        expect(receivedError?.message, equals('failed'));
+        expect(receivedError?.col, equals(7));
+        expect(receivedError?.line, equals(42));
       });
 
       testWidgets('ignores optional event callbacks when they are omitted',

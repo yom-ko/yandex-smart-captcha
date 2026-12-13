@@ -17,3 +17,10 @@ bool isInitialDocument(String url, Uri? baseUrl) {
 
 String removeTrailingSlash(String url) =>
     url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+
+/// Converts a JavaScript error's line or column to an integer, if available.
+int? errorPosition(Object? value) => switch (value) {
+      num value when value.isFinite && value == value.truncateToDouble() =>
+        value.toInt(),
+      _ => null,
+    };

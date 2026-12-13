@@ -157,7 +157,7 @@ class _HomePageState extends State<HomePage> {
                   _isSolved.value = false;
                 },
                 onNetworkError: _onNetworkError,
-                onJavaScriptError: () {
+                onJavaScriptError: (error) {
                   debugPrint('called: onJavaScriptError');
                 },
               ),

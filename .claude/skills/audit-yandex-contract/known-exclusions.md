@@ -30,12 +30,6 @@ This exclusion concerns the loading sequence only. It does not cover incorrect s
 - **Rationale:** The nullable callback provides an explicit no-token result, and normalizing this sentinel avoids presenting it to consumers as a usable verification token. This is defensive bridge handling, not a documented SmartCaptcha token rule: Yandex documents the callback value as a string but does not define whether `"null"` can occur as a token or as a bridge representation of absence.
 - **Re-evaluate if:** Yandex documents `"null"` as a valid verification token, explicitly requires forwarding that exact callback string unchanged, or the native adapter begins normalizing values beyond this exact sentinel.
 
-## JavaScript error payload
-
-- **Excluded:** `onJavaScriptError` does not expose the `javascript-error` payload (`filename`, `message`, `col`, and `line`).
-- **Rationale:** The callback is a notification and also reports adapter failures that have no SmartCaptcha error payload.
-- **Re-evaluate if:** The package claims to expose SmartCaptcha JavaScript error details that it does not provide.
-
 ## JavaScript error handling guidance
 
 - **Excluded:** The README and public API Dartdoc omit Yandex's guidance to notify users of a critical `javascript-error` and not mark the challenge completed. This omission alone is not a mismatch, a missing capability, or a material limitation.

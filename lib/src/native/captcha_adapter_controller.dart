@@ -3,6 +3,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../captcha_config.dart';
 import '../captcha_event.dart';
+import '../captcha_javascript_error.dart';
 import '../captcha_platform_controller.dart';
 import 'captcha_adapter.dart';
 import 'utils.dart';
@@ -98,7 +99,22 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
         callbacks.onNetworkError?.call();
       case CaptchaEvent.javaScriptError:
         _isLoaded.value = true;
-        callbacks.onJavaScriptError?.call();
+        final payload = args.firstOrNull;
+        final details = payload is Map ? payload : const {};
+        callbacks.onJavaScriptError?.call(
+          CaptchaJavaScriptError(
+            filename: switch (details['filename']) {
+              String value => value,
+              _ => null,
+            },
+            message: switch (details['message']) {
+              String value => value,
+              _ => null,
+            },
+            col: errorPosition(details['col']),
+            line: errorPosition(details['line']),
+          ),
+        );
     }
   }
 
@@ -127,8 +143,11 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
       await webViewController.evaluateJavascript(
         source: _smartCaptcha.callWidgetMethod(method),
       );
-    } catch (_) {
-      if (!_isDisposed) callbacks.onJavaScriptError?.call();
+    } catch (error) {
+      if (_isDisposed) return;
+      callbacks.onJavaScriptError?.call(
+        CaptchaJavaScriptError(message: error.toString()),
+      );
     }
   }
 

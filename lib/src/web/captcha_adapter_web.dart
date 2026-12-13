@@ -34,3 +34,10 @@ extension type SmartCaptchaOptions._(JSObject _) implements JSObject {
 
   external set hl(String language);
 }
+
+extension type SmartCaptchaJavaScriptError(JSObject _) implements JSObject {
+  external String? get filename;
+  external String? get message;
+  external int? get col;
+  external int? get line;
+}

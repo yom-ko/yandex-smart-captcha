@@ -82,7 +82,7 @@ void main() {
       var hiddenCalls = 0;
       var expiredCalls = 0;
       var networkErrorCalls = 0;
-      var javaScriptErrorCalls = 0;
+      final javaScriptErrors = <CaptchaJavaScriptError>[];
 
       final controller = CaptchaAdapterController(
         config: const CaptchaConfig(
@@ -99,7 +99,7 @@ void main() {
           onChallengeHidden: () => hiddenCalls++,
           onTokenExpired: () => expiredCalls++,
           onNetworkError: () => networkErrorCalls++,
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: javaScriptErrors.add,
         ),
       );
       addTearDown(controller.dispose);
@@ -136,13 +136,30 @@ void main() {
       subscriptions['challenge-hidden']!.callAsFunction(null);
       subscriptions['token-expired']!.callAsFunction(null);
       subscriptions['network-error']!.callAsFunction(null);
-      subscriptions['javascript-error']!.callAsFunction(null);
+      subscriptions['javascript-error']!.callAsFunction(
+        null,
+        _JavaScriptError(
+          filename: 'captcha.js',
+          message: 'failed',
+          col: 7,
+          line: 42,
+        ),
+      );
 
       expect(shownCalls, equals(1));
       expect(hiddenCalls, equals(1));
       expect(expiredCalls, equals(1));
       expect(networkErrorCalls, equals(1));
-      expect(javaScriptErrorCalls, equals(1));
+      expect(javaScriptErrors, hasLength(1));
+      expect(javaScriptErrors.single.filename, equals('captcha.js'));
+      expect(javaScriptErrors.single.message, equals('failed'));
+      expect(javaScriptErrors.single.col, equals(7));
+      expect(javaScriptErrors.single.line, equals(42));
+      subscriptions['javascript-error']!.callAsFunction(null);
+      expect(javaScriptErrors.last.message, isNull);
+      expect(javaScriptErrors.last.filename, isNull);
+      expect(javaScriptErrors.last.col, isNull);
+      expect(javaScriptErrors.last.line, isNull);
 
       await controller.execute();
       await controller.reset();
@@ -665,13 +682,13 @@ void main() {
     (tester) async {
       _installReadySmartCaptcha(onRender: (_) => throw StateError('render'));
       var readyCalls = 0;
-      var javaScriptErrorCalls = 0;
+      final javaScriptErrors = <CaptchaJavaScriptError>[];
       final controller = CaptchaAdapterController(
         config: const CaptchaConfig(clientKey: 'client-key'),
         callbacks: CaptchaAdapterCallbacks(
           onChallengeSolved: (_) {},
           onCaptchaReady: () => readyCalls++,
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: javaScriptErrors.add,
         ),
       );
       addTearDown(controller.dispose);
@@ -679,7 +696,8 @@ void main() {
       controller.attachContainer(_createContainer());
       await tester.pump();
 
-      expect(javaScriptErrorCalls, equals(1));
+      expect(javaScriptErrors, hasLength(1));
+      expect(javaScriptErrors.single.message, contains('render'));
       expect(readyCalls, isZero);
       expect(controller.isReady.value, isFalse);
       expect(_spinnerStyleCount, isZero);
@@ -701,7 +719,7 @@ void main() {
         callbacks: CaptchaAdapterCallbacks(
           onChallengeSolved: (_) {},
           onCaptchaReady: () => readyCalls++,
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: (_) => javaScriptErrorCalls++,
         ),
       );
       addTearDown(controller.dispose);
@@ -729,7 +747,7 @@ void main() {
         callbacks: CaptchaAdapterCallbacks(
           onChallengeSolved: (_) {},
           onCaptchaReady: () => throw StateError('callback'),
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: (_) => javaScriptErrorCalls++,
         ),
       );
       addTearDown(controller.dispose);
@@ -761,12 +779,12 @@ void main() {
           throw StateError('destroy');
         },
       );
-      var javaScriptErrorCalls = 0;
+      final javaScriptErrors = <CaptchaJavaScriptError>[];
       final controller = CaptchaAdapterController(
         config: const CaptchaConfig(clientKey: 'client-key'),
         callbacks: CaptchaAdapterCallbacks(
           onChallengeSolved: (_) {},
-          onJavaScriptError: () => javaScriptErrorCalls++,
+          onJavaScriptError: javaScriptErrors.add,
         ),
       );
       addTearDown(controller.dispose);
@@ -776,11 +794,14 @@ void main() {
 
       await expectLater(controller.execute(), completes);
       await expectLater(controller.reset(), completes);
-      expect(javaScriptErrorCalls, equals(2));
+      expect(javaScriptErrors, hasLength(2));
+      expect(javaScriptErrors.first.message, contains('execute'));
+      expect(javaScriptErrors.last.message, contains('reset'));
       expect(controller.isReady.value, isTrue);
 
       await expectLater(controller.destroy(), completes);
-      expect(javaScriptErrorCalls, equals(3));
+      expect(javaScriptErrors, hasLength(3));
+      expect(javaScriptErrors.last.message, contains('destroy'));
       expect(controller.isReady.value, isFalse);
 
       controller.dispose();
@@ -1035,4 +1056,13 @@ extension type _SmartCaptchaOptions._(JSObject _) implements JSObject {
   external bool get webview;
 
   external JSFunction get callback;
+}
+
+extension type _JavaScriptError._(JSObject _) implements JSObject {
+  external factory _JavaScriptError({
+    String filename,
+    String message,
+    int col,
+    int line,
+  });
 }

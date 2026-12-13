@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'captcha_config.dart';
+import 'captcha_javascript_error.dart';
 import 'captcha_platform_controller.dart';
 import 'native/captcha_adapter_controller.dart'
     if (dart.library.js_interop) 'web/captcha_adapter_controller_web.dart';
@@ -187,7 +188,13 @@ class YandexSmartCaptcha extends StatefulWidget {
   /// Called when a JavaScript error occurs while loading or executing the SmartCaptcha script.
   ///
   /// Call [CaptchaController.reload] to load SmartCaptcha again.
-  final VoidCallback? onJavaScriptError;
+  ///
+  /// Receives the error details supplied by SmartCaptcha, or a message
+  /// for exceptions caught while loading or invoking the widget.
+  ///
+  /// Notify the user of a critical error and do not treat the challenge as
+  /// completed. Error details may be unavailable (see [CaptchaJavaScriptError]).
+  final void Function(CaptchaJavaScriptError error)? onJavaScriptError;
 
   /// Intercepts main-frame navigations inside the native WebView.
   ///

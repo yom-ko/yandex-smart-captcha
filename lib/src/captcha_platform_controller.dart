@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'captcha_javascript_error.dart';
+
 typedef ChallengeSolvedCallback = void Function(String? token);
+typedef JavaScriptErrorCallback = void Function(CaptchaJavaScriptError error);
 typedef NavigationRequestCallback = bool Function(Uri url);
 
 abstract interface class CaptchaPlatformController {
@@ -22,7 +25,7 @@ final class CaptchaAdapterCallbacks {
   VoidCallback? onChallengeHidden;
   VoidCallback? onTokenExpired;
   VoidCallback? onNetworkError;
-  VoidCallback? onJavaScriptError;
+  JavaScriptErrorCallback? onJavaScriptError;
   NavigationRequestCallback? onNavigationRequest;
 
   CaptchaAdapterCallbacks({
@@ -43,7 +46,7 @@ final class CaptchaAdapterCallbacks {
     VoidCallback? onChallengeHidden,
     VoidCallback? onTokenExpired,
     VoidCallback? onNetworkError,
-    VoidCallback? onJavaScriptError,
+    JavaScriptErrorCallback? onJavaScriptError,
     NavigationRequestCallback? onNavigationRequest,
   }) {
     this.onChallengeSolved = onChallengeSolved;

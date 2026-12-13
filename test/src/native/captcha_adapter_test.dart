@@ -274,7 +274,12 @@ void main() {
           expect(html, contains('} catch (e) {'));
           expect(
             html,
-            contains('emit("${CaptchaEvent.javaScriptError.name}");'),
+            contains('emit("${CaptchaEvent.javaScriptError.name}", {'),
+          );
+          expect(
+            html,
+            contains(
+                'message: String(e && e.message !== undefined ? e.message : e)'),
           );
         },
       );
@@ -345,7 +350,8 @@ void main() {
         );
         expect(html, contains('window.$widgetIdProp = widgetId;'));
 
-        expect(html, contains('emit(e.name);'));
+        expect(html, contains('emit(e.name, ...args);'));
+        expect(html, contains('function (...args)'));
         expect(html, contains('window.smartCaptcha.subscribe(widgetId, e.id'));
       });
     });
@@ -371,8 +377,13 @@ void main() {
         source,
         contains(
           'window.flutter_inappwebview.callHandler'
-          '("${CaptchaEvent.javaScriptError.name}", bridgeNonce);',
+          '("${CaptchaEvent.javaScriptError.name}", bridgeNonce, {',
         ),
+      );
+      expect(
+        source,
+        contains(
+            'message: String(e && e.message !== undefined ? e.message : e)'),
       );
     });
   });

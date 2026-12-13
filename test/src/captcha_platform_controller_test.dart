@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yandex_smart_captcha/src/captcha_platform_controller.dart';
+import 'package:yandex_smart_captcha/yandex_smart_captcha.dart';
 
 void main() {
   group('$CaptchaAdapterCallbacks', () {
@@ -13,7 +14,7 @@ void main() {
         onChallengeHidden: () => initialCalls.add('hidden'),
         onTokenExpired: () => initialCalls.add('expired'),
         onNetworkError: () => initialCalls.add('network'),
-        onJavaScriptError: () => initialCalls.add('javascript'),
+        onJavaScriptError: (_) => initialCalls.add('javascript'),
         onNavigationRequest: (_) {
           initialCalls.add('navigation');
           return true;
@@ -27,7 +28,7 @@ void main() {
         onChallengeHidden: () => updatedCalls.add('hidden'),
         onTokenExpired: () => updatedCalls.add('expired'),
         onNetworkError: () => updatedCalls.add('network'),
-        onJavaScriptError: () => updatedCalls.add('javascript'),
+        onJavaScriptError: (_) => updatedCalls.add('javascript'),
         onNavigationRequest: (_) {
           updatedCalls.add('navigation');
           return false;
@@ -40,7 +41,7 @@ void main() {
       callbacks.onChallengeHidden?.call();
       callbacks.onTokenExpired?.call();
       callbacks.onNetworkError?.call();
-      callbacks.onJavaScriptError?.call();
+      callbacks.onJavaScriptError?.call(const CaptchaJavaScriptError());
 
       final navigationAllowed = callbacks.onNavigationRequest?.call(Uri());
 
