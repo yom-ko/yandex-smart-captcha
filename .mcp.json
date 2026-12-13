@@ -14,21 +14,6 @@
 				"*"
 			],
 			"type": "stdio"
-		},
-		"serena": {
-			"args": [
-				"--from",
-				"git+https://github.com/oraios/serena",
-				"serena",
-				"start-mcp-server",
-				"--context=vscode",
-				"--project-from-cwd"
-			],
-			"command": "uvx",
-			"tools": [
-				"*"
-			],
-			"type": "stdio"
 		}
 	}
 }
