@@ -1,8 +1,8 @@
 /// Details of a SmartCaptcha JavaScript error.
 ///
 /// SmartCaptcha's `javascript-error` event supplies [filename], [message],
-/// [col], and [line]. Fields are `null` when the error source does not provide
-/// them, such as an exception caught while invoking a widget method.
+/// [column], and [line]. Fields are `null` when the error source does not
+/// provide them, such as an exception caught while invoking a widget method.
 final class CaptchaJavaScriptError {
   /// The source file where the error occurred, when available.
   final String? filename;
@@ -11,7 +11,7 @@ final class CaptchaJavaScriptError {
   final String? message;
 
   /// The column in the source file, when available.
-  final int? col;
+  final int? column;
 
   /// The line in the source file, when available.
   final int? line;
@@ -20,11 +20,17 @@ final class CaptchaJavaScriptError {
   const CaptchaJavaScriptError({
     this.filename,
     this.message,
-    this.col,
+    this.column,
     this.line,
   });
 
   @override
-  String toString() =>
-      'CaptchaJavaScriptError(filename: $filename, message: $message, col: $col, line: $line)';
+  String toString() => '''
+CaptchaJavaScriptError(
+  filename: $filename,
+  message: $message,
+  column: $column,
+  line: $line
+)
+''';
 }

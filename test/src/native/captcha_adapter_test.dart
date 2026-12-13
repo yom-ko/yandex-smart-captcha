@@ -16,7 +16,7 @@ void main() {
     CaptchaLanguage language = CaptchaLanguage.en,
     bool alwaysShowChallenge = false,
     bool useInvisibleMode = false,
-    DPNBadgePosition badgePosition = DPNBadgePosition.bottomRight,
+    DpnBadgePosition badgePosition = DpnBadgePosition.bottomRight,
     bool hideBadge = false,
     double initialScale = 1,
     bool allowUserScaling = false,
@@ -116,7 +116,7 @@ void main() {
           language: CaptchaLanguage.ru,
           alwaysShowChallenge: true,
           useInvisibleMode: true,
-          badgePosition: DPNBadgePosition.topLeft,
+          badgePosition: DpnBadgePosition.topLeft,
           hideBadge: true,
           initialScale: 1.5,
           allowUserScaling: true,
@@ -164,7 +164,7 @@ void main() {
           () {
         final html = createCaptcha(
           language: CaptchaLanguage.tr,
-          badgePosition: DPNBadgePosition.centerLeft,
+          badgePosition: DpnBadgePosition.centerLeft,
         ).htmlData;
 
         expect(html, contains('<html lang="tr">'));

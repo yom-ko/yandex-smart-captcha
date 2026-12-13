@@ -153,12 +153,12 @@ void main() {
       expect(javaScriptErrors, hasLength(1));
       expect(javaScriptErrors.single.filename, equals('captcha.js'));
       expect(javaScriptErrors.single.message, equals('failed'));
-      expect(javaScriptErrors.single.col, equals(7));
+      expect(javaScriptErrors.single.column, equals(7));
       expect(javaScriptErrors.single.line, equals(42));
       subscriptions['javascript-error']!.callAsFunction(null);
       expect(javaScriptErrors.last.message, isNull);
       expect(javaScriptErrors.last.filename, isNull);
-      expect(javaScriptErrors.last.col, isNull);
+      expect(javaScriptErrors.last.column, isNull);
       expect(javaScriptErrors.last.line, isNull);
 
       await controller.execute();

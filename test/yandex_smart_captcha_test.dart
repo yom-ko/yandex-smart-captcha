@@ -19,7 +19,7 @@ void main() {
     CaptchaLanguage language = CaptchaLanguage.ru,
     bool alwaysShowChallenge = false,
     bool useInvisibleMode = false,
-    DPNBadgePosition badgePosition = DPNBadgePosition.bottomRight,
+    DpnBadgePosition badgePosition = DpnBadgePosition.bottomRight,
     bool hideBadge = false,
     double initialScale = 1,
     bool allowUserScaling = false,
@@ -804,7 +804,7 @@ void main() {
           tester,
           config: createConfig(
             language: CaptchaLanguage.en,
-            badgePosition: DPNBadgePosition.topLeft,
+            badgePosition: DpnBadgePosition.topLeft,
             useInvisibleMode: true,
             useWebViewMode: false,
           ),
@@ -1292,7 +1292,7 @@ void main() {
 
         expect(receivedError?.filename, equals('captcha.js'));
         expect(receivedError?.message, equals('failed'));
-        expect(receivedError?.col, equals(7));
+        expect(receivedError?.column, equals(7));
         expect(receivedError?.line, equals(42));
       });
 

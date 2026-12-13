@@ -240,10 +240,10 @@ void main() {
       expect(errors.first.message, isNull);
       expect(errors.first.filename, isNull);
       expect(errors.first.line, isNull);
-      expect(errors.first.col, isNull);
+      expect(errors.first.column, isNull);
       expect(errors.last.message, equals('failed'));
       expect(errors.last.line, equals(42));
-      expect(errors.last.col, isNull);
+      expect(errors.last.column, isNull);
       controller.dispose();
     });
 

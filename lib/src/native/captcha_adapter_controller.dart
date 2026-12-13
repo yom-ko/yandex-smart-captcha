@@ -111,7 +111,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
               String value => value,
               _ => null,
             },
-            col: errorPosition(details['col']),
+            column: errorPosition(details['col']),
             line: errorPosition(details['line']),
           ),
         );

@@ -10,7 +10,7 @@ void main() {
       expect(config.language, isNull);
       expect(config.alwaysShowChallenge, isFalse);
       expect(config.useInvisibleMode, isFalse);
-      expect(config.badgePosition, equals(DPNBadgePosition.bottomRight));
+      expect(config.badgePosition, equals(DpnBadgePosition.bottomRight));
       expect(config.hideBadge, isFalse);
       expect(config.initialScale, equals(1.0));
       expect(config.allowUserScaling, isFalse);
@@ -24,7 +24,7 @@ void main() {
         language: CaptchaLanguage.tr,
         alwaysShowChallenge: true,
         useInvisibleMode: true,
-        badgePosition: DPNBadgePosition.topLeft,
+        badgePosition: DpnBadgePosition.topLeft,
         hideBadge: true,
         initialScale: 1.5,
         allowUserScaling: true,
@@ -36,7 +36,7 @@ void main() {
       expect(config.language, equals(CaptchaLanguage.tr));
       expect(config.alwaysShowChallenge, isTrue);
       expect(config.useInvisibleMode, isTrue);
-      expect(config.badgePosition, equals(DPNBadgePosition.topLeft));
+      expect(config.badgePosition, equals(DpnBadgePosition.topLeft));
       expect(config.hideBadge, isTrue);
       expect(config.initialScale, equals(1.5));
       expect(config.allowUserScaling, isTrue);
@@ -101,7 +101,7 @@ void main() {
         language: CaptchaLanguage.en,
         alwaysShowChallenge: true,
         useInvisibleMode: true,
-        badgePosition: DPNBadgePosition.topLeft,
+        badgePosition: DpnBadgePosition.topLeft,
         hideBadge: true,
         useWebViewMode: false,
         initialScale: 1.5,
@@ -116,7 +116,7 @@ void main() {
           language: CaptchaLanguage.ru,
           alwaysShowChallenge: false,
           useInvisibleMode: false,
-          badgePosition: DPNBadgePosition.bottomRight,
+          badgePosition: DpnBadgePosition.bottomRight,
           hideBadge: false,
           useWebViewMode: true,
           initialScale: 0.5,
@@ -149,7 +149,7 @@ void main() {
         language: CaptchaLanguage.en,
         alwaysShowChallenge: true,
         useInvisibleMode: true,
-        badgePosition: DPNBadgePosition.topLeft,
+        badgePosition: DpnBadgePosition.topLeft,
         hideBadge: true,
         useWebViewMode: false,
         initialScale: 1.5,
@@ -198,7 +198,7 @@ void main() {
         CaptchaConfig(clientKey: 'client-key', useInvisibleMode: true),
         CaptchaConfig(
           clientKey: 'client-key',
-          badgePosition: DPNBadgePosition.topLeft,
+          badgePosition: DpnBadgePosition.topLeft,
         ),
         CaptchaConfig(clientKey: 'client-key', hideBadge: true),
         CaptchaConfig(clientKey: 'client-key', initialScale: 1.5),

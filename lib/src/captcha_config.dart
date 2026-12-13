@@ -42,7 +42,7 @@ final class CaptchaConfig {
   /// The position of the Data Processing Notice (DPN) badge when [useInvisibleMode] is `true`.
   ///
   /// Corresponding JavaScript parameter: `shieldPosition`.
-  final DPNBadgePosition badgePosition;
+  final DpnBadgePosition badgePosition;
 
   /// Whether to hide the Data Processing Notice (DPN) badge when [useInvisibleMode] is `true`.
   ///
@@ -86,7 +86,7 @@ final class CaptchaConfig {
     this.language,
     this.alwaysShowChallenge = false,
     this.useInvisibleMode = false,
-    this.badgePosition = DPNBadgePosition.bottomRight,
+    this.badgePosition = DpnBadgePosition.bottomRight,
     this.hideBadge = false,
     this.useWebViewMode = true,
     this.initialScale = 1.0,
@@ -114,7 +114,7 @@ final class CaptchaConfig {
     bool clearLanguage = false,
     bool? alwaysShowChallenge,
     bool? useInvisibleMode,
-    DPNBadgePosition? badgePosition,
+    DpnBadgePosition? badgePosition,
     bool? hideBadge,
     bool? useWebViewMode,
     double? initialScale,

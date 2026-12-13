@@ -1,6 +1,6 @@
 /// Positions supported by the DPN (Data Processing Notice) badge
 /// when invisible mode is enabled.
-enum DPNBadgePosition {
+enum DpnBadgePosition {
   /// Top-left corner
   topLeft('top-left'),
 
@@ -20,7 +20,7 @@ enum DPNBadgePosition {
   bottomRight('bottom-right');
 
   /// Creates a DPN badge position with its SmartCaptcha identifier.
-  const DPNBadgePosition(this.id);
+  const DpnBadgePosition(this.id);
 
   /// The identifier passed to SmartCaptcha's `shieldPosition` parameter.
   ///

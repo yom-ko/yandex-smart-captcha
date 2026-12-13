@@ -2,24 +2,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yandex_smart_captcha/src/dpn_badge_position.dart';
 
 void main() {
-  group('$DPNBadgePosition', () {
+  group('$DpnBadgePosition', () {
     test('contains all supported positions in documented order', () {
       expect(
-        DPNBadgePosition.values,
+        DpnBadgePosition.values,
         equals([
-          DPNBadgePosition.topLeft,
-          DPNBadgePosition.centerLeft,
-          DPNBadgePosition.bottomLeft,
-          DPNBadgePosition.topRight,
-          DPNBadgePosition.centerRight,
-          DPNBadgePosition.bottomRight,
+          DpnBadgePosition.topLeft,
+          DpnBadgePosition.centerLeft,
+          DpnBadgePosition.bottomLeft,
+          DpnBadgePosition.topRight,
+          DpnBadgePosition.centerRight,
+          DpnBadgePosition.bottomRight,
         ]),
       );
     });
 
     test('uses documented position ids', () {
       expect(
-        DPNBadgePosition.values.map((position) => position.id),
+        DpnBadgePosition.values.map((position) => position.id),
         equals([
           'top-left',
           'center-left',

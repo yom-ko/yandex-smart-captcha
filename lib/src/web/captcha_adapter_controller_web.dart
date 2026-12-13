@@ -198,7 +198,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
           CaptchaJavaScriptError(
             filename: details?.filename,
             message: details?.message,
-            col: details?.col,
+            column: details?.col,
             line: details?.line,
           ),
         );
