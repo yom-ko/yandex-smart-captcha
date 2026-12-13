@@ -31,19 +31,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     required this.config,
     required this.callbacks,
     required this.baseUrl,
-  })  : assert(
-          config.initialScale >= 0.1 && config.initialScale <= 10.0,
-          'initialScale must be between 0.1 and 10.0',
-        ),
-        assert(
-          config.maximumScale >= 0.1 && config.maximumScale <= 10.0,
-          'maximumScale must be between 0.1 and 10.0',
-        ),
-        assert(
-          config.maximumScale >= config.initialScale,
-          'maximumScale must be greater than or equal to initialScale',
-        ),
-        _smartCaptcha = SmartCaptcha(config) {
+  }) : _smartCaptcha = SmartCaptcha(config) {
     initialData = InAppWebViewInitialData(
       data: _smartCaptcha.htmlData,
       baseUrl: switch (baseUrl) {

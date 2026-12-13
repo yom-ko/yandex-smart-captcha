@@ -280,8 +280,8 @@ void main() {
       final controller = CaptchaAdapterController(
         config: const CaptchaConfig(
           clientKey: 'client-key',
-          initialScale: 20.0,
-          maximumScale: 0.01,
+          initialScale: 2.0,
+          maximumScale: 4.0,
           allowUserScaling: true,
         ),
         callbacks: CaptchaAdapterCallbacks(onChallengeSolved: (_) {}),

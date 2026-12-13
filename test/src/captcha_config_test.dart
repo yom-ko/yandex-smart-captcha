@@ -44,21 +44,141 @@ void main() {
       expect(config.useWebViewMode, isFalse);
     });
 
-    test('retains native-only scale values without validating them', () {
+    test('accepts scale values at the supported bounds', () {
       const config = CaptchaConfig(
         clientKey: 'client-key',
-        initialScale: 20.0,
-        maximumScale: 0.01,
-      );
-      const aboveDefaultMaximum = CaptchaConfig(
-        clientKey: 'client-key',
-        initialScale: 4.0,
+        initialScale: 0.1,
+        maximumScale: 10.0,
       );
 
-      expect(config.initialScale, equals(20.0));
-      expect(config.maximumScale, equals(0.01));
-      expect(aboveDefaultMaximum.initialScale, equals(4.0));
-      expect(aboveDefaultMaximum.maximumScale, equals(3.0));
+      expect(config.initialScale, equals(0.1));
+      expect(config.maximumScale, equals(10.0));
+    });
+
+    test('rejects scale values outside the supported bounds', () {
+      for (final scale in [
+        -0.1,
+        0.0,
+        0.099,
+        10.001,
+        double.negativeInfinity,
+        double.infinity,
+        double.nan,
+      ]) {
+        expect(
+          () => CaptchaConfig(
+            clientKey: 'client-key',
+            initialScale: scale,
+          ),
+          throwsA(isA<AssertionError>()),
+          reason: 'Expected initialScale $scale to be rejected',
+        );
+        expect(
+          () => CaptchaConfig(
+            clientKey: 'client-key',
+            maximumScale: scale,
+          ),
+          throwsA(isA<AssertionError>()),
+          reason: 'Expected maximumScale $scale to be rejected',
+        );
+      }
+    });
+
+    test('rejects a maximum scale below the initial scale', () {
+      expect(
+        () => CaptchaConfig(
+          clientKey: 'client-key',
+          initialScale: 2.0,
+          maximumScale: 1.5,
+        ),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+
+    test('copies configuration while retaining unspecified values', () {
+      const config = CaptchaConfig(
+        clientKey: 'client-key',
+        language: CaptchaLanguage.en,
+        alwaysShowChallenge: true,
+        useInvisibleMode: true,
+        badgePosition: DPNBadgePosition.topLeft,
+        hideBadge: true,
+        useWebViewMode: false,
+        initialScale: 1.5,
+        allowUserScaling: true,
+        maximumScale: 4.0,
+      );
+
+      expect(config.copyWith(), equals(config));
+      expect(
+        config.copyWith(
+          clientKey: 'updated-key',
+          language: CaptchaLanguage.ru,
+          alwaysShowChallenge: false,
+          useInvisibleMode: false,
+          badgePosition: DPNBadgePosition.bottomRight,
+          hideBadge: false,
+          useWebViewMode: true,
+          initialScale: 0.5,
+          allowUserScaling: false,
+          maximumScale: 2.0,
+        ),
+        equals(
+          const CaptchaConfig(
+            clientKey: 'updated-key',
+            language: CaptchaLanguage.ru,
+            initialScale: 0.5,
+            maximumScale: 2.0,
+          ),
+        ),
+      );
+    });
+
+    test('can clear the nullable language when copying', () {
+      const config = CaptchaConfig(
+        clientKey: 'client-key',
+        language: CaptchaLanguage.en,
+      );
+
+      expect(config.copyWith(clearLanguage: true).language, isNull);
+    });
+
+    test('describes all configuration values in toString', () {
+      const config = CaptchaConfig(
+        clientKey: 'client-key',
+        language: CaptchaLanguage.en,
+        alwaysShowChallenge: true,
+        useInvisibleMode: true,
+        badgePosition: DPNBadgePosition.topLeft,
+        hideBadge: true,
+        useWebViewMode: false,
+        initialScale: 1.5,
+        allowUserScaling: true,
+        maximumScale: 4.0,
+      );
+
+      final description = config.toString();
+      expect(description, startsWith('CaptchaConfig('));
+      expect(description, contains('clientKey: ${config.clientKey}'));
+      expect(description, contains('language: ${config.language}'));
+      expect(
+        description,
+        contains('alwaysShowChallenge: ${config.alwaysShowChallenge}'),
+      );
+      expect(
+        description,
+        contains('useInvisibleMode: ${config.useInvisibleMode}'),
+      );
+      expect(description, contains('badgePosition: ${config.badgePosition}'));
+      expect(description, contains('hideBadge: ${config.hideBadge}'));
+      expect(description, contains('useWebViewMode: ${config.useWebViewMode}'));
+      expect(description, contains('initialScale: ${config.initialScale}'));
+      expect(
+        description,
+        contains('allowUserScaling: ${config.allowUserScaling}'),
+      );
+      expect(description, contains('maximumScale: ${config.maximumScale}'));
+      expect(description, endsWith(')'));
     });
 
     test('considers configurations equal when all values match', () {

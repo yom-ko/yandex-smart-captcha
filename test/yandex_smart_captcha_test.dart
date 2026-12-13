@@ -866,27 +866,6 @@ void main() {
             child: child,
           );
 
-      testWidgets(
-        'asserts invalid native viewport scales when the widget is mounted',
-        (tester) async {
-          await tester.pumpWidget(
-            wrap(
-              captchaWidget(
-                config: const CaptchaConfig(
-                  clientKey: 'client-key',
-                  initialScale: 20.0,
-                ),
-              ),
-            ),
-          );
-
-          expect(tester.takeException(), isA<AssertionError>());
-
-          await tester.pumpWidget(const SizedBox.shrink());
-          expect(tester.takeException(), isNull);
-        },
-      );
-
       for (final (description, argument, config, baseUrl) in [
         (
           'an empty client key',

@@ -92,55 +92,6 @@ void main() {
       }
     });
 
-    test('rejects viewport scales outside the supported bounds', () {
-      for (final scale in [
-        -0.1,
-        0.0,
-        0.099,
-        10.001,
-        double.negativeInfinity,
-        double.infinity,
-        double.nan,
-      ]) {
-        final initialScaleConfig = CaptchaConfig(
-          clientKey: 'client-key',
-          initialScale: scale,
-          maximumScale: 10.0,
-        );
-        final maximumScaleConfig = CaptchaConfig(
-          clientKey: 'client-key',
-          initialScale: 0.1,
-          maximumScale: scale,
-        );
-        expect(
-          () => createController(config: initialScaleConfig),
-          throwsA(isA<AssertionError>()),
-          reason: 'Expected initialScale $scale to be rejected',
-        );
-        expect(
-          () => createController(config: maximumScaleConfig),
-          throwsA(isA<AssertionError>()),
-          reason: 'Expected maximumScale $scale to be rejected',
-        );
-      }
-    });
-
-    test('rejects a maximum scale below the initial scale', () {
-      for (final allowUserScaling in [false, true]) {
-        final config = CaptchaConfig(
-          clientKey: 'client-key',
-          initialScale: 2.0,
-          maximumScale: 1.5,
-          allowUserScaling: allowUserScaling,
-        );
-        expect(
-          () => createController(config: config),
-          throwsA(isA<AssertionError>()),
-          reason: 'allowUserScaling: $allowUserScaling',
-        );
-      }
-    });
-
     test('delegates controller operations to the attached WebView', () async {
       final controller = createController();
       final wvController = attachWebView(controller);

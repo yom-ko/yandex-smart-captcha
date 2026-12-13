@@ -219,6 +219,7 @@ class YandexSmartCaptcha extends StatefulWidget {
 
   /// Creates a Yandex SmartCaptcha widget.
   const YandexSmartCaptcha({
+    super.key,
     required this.config,
     required this.onChallengeSolved,
     this.backgroundColor,
@@ -232,7 +233,6 @@ class YandexSmartCaptcha extends StatefulWidget {
     this.onNavigationRequest,
     this.controller,
     this.baseUrl,
-    super.key,
   });
 
   @override

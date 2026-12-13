@@ -5,8 +5,7 @@ import 'yandex_smart_captcha.dart' show YandexSmartCaptcha;
 /// Configuration for [YandexSmartCaptcha].
 ///
 /// Most options are passed directly to the underlying SmartCaptcha instance.
-/// See the [Yandex SmartCaptcha documentation](https://yandex.cloud/en/docs/smartcaptcha/concepts/widget-methods#methods)
-/// for details.
+/// See the [Yandex SmartCaptcha documentation](https://yandex.cloud/en/docs/smartcaptcha/concepts/widget-methods#methods) for details.
 final class CaptchaConfig {
   /// The client-side key passed to SmartCaptcha.
   ///
@@ -93,24 +92,63 @@ final class CaptchaConfig {
     this.initialScale = 1.0,
     this.allowUserScaling = false,
     this.maximumScale = 3.0,
-  });
+  })  : assert(
+          initialScale >= 0.1 && initialScale <= 10.0,
+          'initialScale must be between 0.1 and 10.0',
+        ),
+        assert(
+          maximumScale >= 0.1 && maximumScale <= 10.0,
+          'maximumScale must be between 0.1 and 10.0',
+        ),
+        assert(
+          maximumScale >= initialScale,
+          'maximumScale must be greater than or equal to initialScale',
+        );
+
+  /// Creates a copy of this configuration with the provided values replaced.
+  ///
+  /// Set [clearLanguage] to `true` to clear [language] by setting it to `null`.
+  CaptchaConfig copyWith({
+    String? clientKey,
+    CaptchaLanguage? language,
+    bool clearLanguage = false,
+    bool? alwaysShowChallenge,
+    bool? useInvisibleMode,
+    DPNBadgePosition? badgePosition,
+    bool? hideBadge,
+    bool? useWebViewMode,
+    double? initialScale,
+    bool? allowUserScaling,
+    double? maximumScale,
+  }) =>
+      CaptchaConfig(
+        clientKey: clientKey ?? this.clientKey,
+        language: clearLanguage ? null : language ?? this.language,
+        alwaysShowChallenge: alwaysShowChallenge ?? this.alwaysShowChallenge,
+        useInvisibleMode: useInvisibleMode ?? this.useInvisibleMode,
+        badgePosition: badgePosition ?? this.badgePosition,
+        hideBadge: hideBadge ?? this.hideBadge,
+        useWebViewMode: useWebViewMode ?? this.useWebViewMode,
+        initialScale: initialScale ?? this.initialScale,
+        allowUserScaling: allowUserScaling ?? this.allowUserScaling,
+        maximumScale: maximumScale ?? this.maximumScale,
+      );
 
   @override
-  bool operator ==(Object other) {
-    return identical(other, this) ||
-        other is CaptchaConfig &&
-            other.runtimeType == runtimeType &&
-            other.clientKey == clientKey &&
-            other.language == language &&
-            other.alwaysShowChallenge == alwaysShowChallenge &&
-            other.useInvisibleMode == useInvisibleMode &&
-            other.badgePosition == badgePosition &&
-            other.hideBadge == hideBadge &&
-            other.useWebViewMode == useWebViewMode &&
-            other.initialScale == initialScale &&
-            other.allowUserScaling == allowUserScaling &&
-            other.maximumScale == maximumScale;
-  }
+  bool operator ==(Object other) =>
+      identical(other, this) ||
+      other is CaptchaConfig &&
+          other.runtimeType == runtimeType &&
+          other.clientKey == clientKey &&
+          other.language == language &&
+          other.alwaysShowChallenge == alwaysShowChallenge &&
+          other.useInvisibleMode == useInvisibleMode &&
+          other.badgePosition == badgePosition &&
+          other.hideBadge == hideBadge &&
+          other.useWebViewMode == useWebViewMode &&
+          other.initialScale == initialScale &&
+          other.allowUserScaling == allowUserScaling &&
+          other.maximumScale == maximumScale;
 
   @override
   int get hashCode => Object.hash(
@@ -125,4 +163,17 @@ final class CaptchaConfig {
         allowUserScaling,
         maximumScale,
       );
+
+  @override
+  String toString() => 'CaptchaConfig('
+      'clientKey: $clientKey, '
+      'language: $language, '
+      'alwaysShowChallenge: $alwaysShowChallenge, '
+      'useInvisibleMode: $useInvisibleMode, '
+      'badgePosition: $badgePosition, '
+      'hideBadge: $hideBadge, '
+      'useWebViewMode: $useWebViewMode, '
+      'initialScale: $initialScale, '
+      'allowUserScaling: $allowUserScaling, '
+      'maximumScale: $maximumScale)';
 }
