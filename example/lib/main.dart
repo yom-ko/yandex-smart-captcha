@@ -89,10 +89,10 @@ class _HomePageState extends State<HomePage> {
       );
   }
 
-  bool _onNavigationRequest(Uri uri) {
-    if (uri.host.isNotEmpty &&
-        (uri.isScheme('http') || uri.isScheme('https'))) {
-      unawaited(_openExternalLink(uri));
+  bool _onNavigationRequest(Uri url) {
+    if (url.host.isNotEmpty &&
+        (url.isScheme('http') || url.isScheme('https'))) {
+      unawaited(_openExternalLink(url));
     } else {
       debugPrint('Blocked an invalid or non-HTTP(S) SmartCaptcha link.');
     }
@@ -100,9 +100,9 @@ class _HomePageState extends State<HomePage> {
     return false;
   }
 
-  Future<void> _openExternalLink(Uri uri) async {
+  Future<void> _openExternalLink(Uri url) async {
     try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
     } on PlatformException catch (error) {
       debugPrint('Could not open the SmartCaptcha link: ${error.code}');
     }
