@@ -63,7 +63,7 @@ An immutable configuration for SmartCaptcha JavaScript options and WebView conte
 | Parameter             | Required | Default       | Description                                                                               |
 | :-------------------- | :------: | :------------ | :---------------------------------------------------------------------------------------- |
 | `clientKey`           |    ✔     |               | The client-side key passed to SmartCaptcha.                                               |
-| `language`            |          | `ru`          | The language used by the SmartCaptcha's UI.                                               |
+| `language`            |          | `null`        | The SmartCaptcha UI language. When `null`, the `navigator.language` is used instead.      |
 | `alwaysShowChallenge` |          | `false`       | Whether SmartCaptcha should always display a challenge (normally used for testing).       |
 | `useInvisibleMode`    |          | `false`       | Whether SmartCaptcha should run in invisible mode – without the "I'm not a robot" block.  |
 | `badgePosition`       |          | `bottomRight` | The position of the Data Processing Notice (DPN) badge when `useInvisibleMode` is `true`. |

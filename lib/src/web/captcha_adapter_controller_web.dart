@@ -136,19 +136,18 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     }
 
     try {
-      _widgetId = captcha.render(
-        _containerId,
-        SmartCaptchaOptions(
-          sitekey: config.clientKey,
-          hl: config.language.name,
-          test: config.alwaysShowChallenge,
-          invisible: config.useInvisibleMode,
-          shieldPosition: config.badgePosition.id,
-          hideShield: config.hideBadge,
-          webview: false,
-          callback: _onChallengeSolved.toJS,
-        ),
+      final options = SmartCaptchaOptions(
+        sitekey: config.clientKey,
+        test: config.alwaysShowChallenge,
+        invisible: config.useInvisibleMode,
+        shieldPosition: config.badgePosition.id,
+        hideShield: config.hideBadge,
+        webview: false,
+        callback: _onChallengeSolved.toJS,
       );
+      if (config.language case final language?) options.hl = language.name;
+
+      _widgetId = captcha.render(_containerId, options);
 
       for (final event in CaptchaEvent.values.where((e) => e.subscribable)) {
         captcha.subscribe(

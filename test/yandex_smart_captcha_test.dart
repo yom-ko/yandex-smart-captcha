@@ -374,7 +374,7 @@ void main() {
         final replacementHtml =
             replacementWebView.platform.params.initialData?.data ?? '';
 
-        expect(replacementHtml, contains('hl: "en"'));
+        expect(replacementHtml, contains('"hl":"en"'));
         expect(
           replacementWebView.platform.params.initialData?.baseUrl,
           WebUri('https://new.example.com'),
@@ -813,11 +813,11 @@ void main() {
         final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
         final html = webView.platform.params.initialData?.data ?? '';
 
-        expect(html, contains('sitekey: "client-key"'));
-        expect(html, contains('hl: "en"'));
-        expect(html, contains('shieldPosition: "top-left"'));
-        expect(html, contains('invisible: true'));
-        expect(html, contains('webview: false'));
+        expect(html, contains('"sitekey":"client-key"'));
+        expect(html, contains('"hl":"en"'));
+        expect(html, contains('"shieldPosition":"top-left"'));
+        expect(html, contains('"invisible":true'));
+        expect(html, contains('"webview":false'));
       });
 
       testWidgets('converts allowUserScaling true to "yes"', (tester) async {

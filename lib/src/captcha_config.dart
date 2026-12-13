@@ -16,13 +16,15 @@ final class CaptchaConfig {
   /// Corresponding JavaScript parameter: `sitekey`.
   final String clientKey;
 
-  /// The language used by the SmartCaptcha's UI.
+  /// The SmartCaptcha UI language.
+  ///
+  /// When `null`, the `navigator.language` is used instead.
   ///
   /// For languages other than Russian, this option also affects
   /// the SmartCaptcha challenge language (typically switching it to English).
   ///
   /// Corresponding JavaScript parameter: `hl`.
-  final CaptchaLanguage language;
+  final CaptchaLanguage? language;
 
   /// Whether SmartCaptcha should always display a challenge (normally used for testing).
   ///
@@ -82,7 +84,7 @@ final class CaptchaConfig {
   /// Creates SmartCaptcha configuration.
   const CaptchaConfig({
     required this.clientKey,
-    this.language = CaptchaLanguage.ru,
+    this.language,
     this.alwaysShowChallenge = false,
     this.useInvisibleMode = false,
     this.badgePosition = DPNBadgePosition.bottomRight,

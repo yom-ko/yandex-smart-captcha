@@ -47,6 +47,13 @@ void main() {
         .cast<Map<String, dynamic>>();
   }
 
+  Map<String, dynamic> widgetOptionsFrom(String html) {
+    final match = RegExp(r'const options = (\{[^\n]*\});').firstMatch(html);
+
+    expect(match, isNotNull);
+    return jsonDecode(match!.group(1)!) as Map<String, dynamic>;
+  }
+
   group('$SmartCaptcha', () {
     group('HTML structure', () {
       test('contains the document structure and captcha container', () {
@@ -95,6 +102,14 @@ void main() {
     });
 
     group('configuration', () {
+      test('leaves the language unset when there is no override', () {
+        final html =
+            SmartCaptcha(const CaptchaConfig(clientKey: 'client-key')).htmlData;
+
+        expect(html, contains('<html>'));
+        expect(widgetOptionsFrom(html), isNot(contains('hl')));
+      });
+
       test('serializes all widget configuration', () {
         final html = createCaptcha(
           clientKey: 'test-key',
@@ -110,16 +125,21 @@ void main() {
         ).htmlData;
 
         expect(html, contains('<html lang="ru">'));
-        expect(html, contains('sitekey: "test-key"'));
-        expect(html, contains('hl: "ru"'));
-        expect(html, contains('test: true'));
-        expect(html, contains('invisible: true'));
-        expect(html, contains('shieldPosition: "top-left"'));
-        expect(html, contains('hideShield: true'));
+        expect(
+          widgetOptionsFrom(html),
+          equals({
+            'sitekey': 'test-key',
+            'hl': 'ru',
+            'test': true,
+            'invisible': true,
+            'shieldPosition': 'top-left',
+            'hideShield': true,
+            'webview': false,
+          }),
+        );
         expect(html, contains('initial-scale=1.5'));
         expect(html, contains('user-scalable=yes'));
         expect(html, contains(RegExp(r'maximum-scale=4(?:\.0)?')));
-        expect(html, contains('webview: false'));
       });
 
       test('escapes JavaScript string configuration values', () {
@@ -130,12 +150,14 @@ void main() {
         expect(
           html,
           contains(
-            r'sitekey: "key\"\\\u003C/script\u003E\u003Cscript\u003E\u2028\u2029"',
+            r'"sitekey":"key\"\\\u003C/script\u003E\u003Cscript\u003E\u2028\u2029"',
           ),
         );
-        expect(html, isNot(contains(r'sitekey: "key"\')));
-        expect(html, contains(r'hl: "en"'));
-        expect(html, contains(r'shieldPosition: "bottom-right"'));
+        expect(html, isNot(contains('</script><script>')));
+        expect(
+          widgetOptionsFrom(html)['sitekey'],
+          equals('key"\\</script><script>\u2028\u2029'),
+        );
       });
 
       test('serializes enum configuration into HTML and SmartCaptcha options',
@@ -146,8 +168,9 @@ void main() {
         ).htmlData;
 
         expect(html, contains('<html lang="tr">'));
-        expect(html, contains('hl: "tr"'));
-        expect(html, contains('shieldPosition: "center-left"'));
+        final options = widgetOptionsFrom(html);
+        expect(options['hl'], equals('tr'));
+        expect(options['shieldPosition'], equals('center-left'));
       });
 
       test('serializes user scaling as a safe yes-or-no value', () {
@@ -276,6 +299,7 @@ void main() {
         final html = createCaptcha().htmlData;
 
         expect(html, contains('function resultCallback(token)'));
+        expect(html, contains('options.callback = resultCallback;'));
         expect(
           html,
           contains('emit("${CaptchaEvent.challengeSolved.name}", token);'),
@@ -332,7 +356,7 @@ void main() {
         expect(
           html,
           contains(
-            'const widgetId = window.smartCaptcha.render("smart-captcha-container"',
+            'const widgetId = window.smartCaptcha.render("smart-captcha-container", options);',
           ),
         );
         expect(html, contains('window.$widgetIdProp = widgetId;'));

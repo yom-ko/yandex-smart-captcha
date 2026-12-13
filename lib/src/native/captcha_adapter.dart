@@ -26,14 +26,22 @@ final class SmartCaptcha {
       :maximumScale,
     ) = config;
 
+    final htmlLang = language == null ? '' : ' lang="${language.name}"';
+
     final safeInitialScale = initialScale.clamp(0.1, 10.0);
     final safeAllowUserScaling = allowUserScaling ? 'yes' : 'no';
     final safeMaximumScale = maximumScale.clamp(0.1, 10.0);
+    final safeBridgeNonce = _encodeJsValue(bridgeNonce);
 
-    final safeClientKey = _encodeJsString(clientKey);
-    final safeLanguage = _encodeJsString(language.name);
-    final safeBadgePosition = _encodeJsString(badgePosition.id);
-    final safeBridgeNonce = _encodeJsString(bridgeNonce);
+    final optionsJson = _encodeJsValue({
+      'sitekey': clientKey,
+      if (language != null) 'hl': language.name,
+      'test': alwaysShowChallenge,
+      'invisible': useInvisibleMode,
+      'shieldPosition': badgePosition.id,
+      'hideShield': hideBadge,
+      'webview': useWebViewMode,
+    });
 
     final eventsJson = jsonEncode(
       CaptchaEvent.values
@@ -44,7 +52,7 @@ final class SmartCaptcha {
 
     htmlData = '''
 <!doctype html>
-<html lang="${language.name}">
+<html$htmlLang>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=$safeInitialScale, user-scalable=$safeAllowUserScaling, maximum-scale=$safeMaximumScale" />
@@ -88,16 +96,9 @@ final class SmartCaptcha {
         }
 
         try {
-          const widgetId = window.smartCaptcha.render("$containerId", {
-            sitekey: $safeClientKey,
-            hl: $safeLanguage,
-            test: $alwaysShowChallenge,
-            invisible: $useInvisibleMode,
-            shieldPosition: $safeBadgePosition,
-            hideShield: $hideBadge,
-            webview: $useWebViewMode,
-            callback: resultCallback,
-          });
+          const options = $optionsJson;
+          options.callback = resultCallback;
+          const widgetId = window.smartCaptcha.render("$containerId", options);
 
           window.$widgetIdProp = widgetId;
           const events = $eventsJson;
@@ -144,11 +145,11 @@ final class SmartCaptcha {
 try {
   window.smartCaptcha.$method(window.$widgetIdProp);
 } catch (e) {
-  const bridgeNonce = ${_encodeJsString(bridgeNonce)};
+  const bridgeNonce = ${_encodeJsValue(bridgeNonce)};
   window.flutter_inappwebview.callHandler("${CaptchaEvent.javaScriptError.name}", bridgeNonce);
 }''';
 
-  static String _encodeJsString(String value) => jsonEncode(value)
+  static String _encodeJsValue(Object value) => jsonEncode(value)
       .replaceAll('<', r'\u003C')
       .replaceAll('>', r'\u003E')
       .replaceAll('&', r'\u0026')

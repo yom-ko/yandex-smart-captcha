@@ -48,7 +48,7 @@ void main() {
       );
 
       expect(controller.initialData.baseUrl, WebUri('https://captcha.example'));
-      expect(controller.initialData.data, contains('sitekey: "client-key"'));
+      expect(controller.initialData.data, contains('"sitekey":"client-key"'));
 
       controller.dispose();
     });

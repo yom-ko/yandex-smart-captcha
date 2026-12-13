@@ -24,7 +24,6 @@ extension type SmartCaptchaOptions._(JSObject _) implements JSObject {
   /// See https://yandex.cloud/en/docs/smartcaptcha/concepts/widget-methods#render
   external factory SmartCaptchaOptions({
     String sitekey,
-    String hl,
     bool test,
     bool invisible,
     String shieldPosition,
@@ -32,4 +31,6 @@ extension type SmartCaptchaOptions._(JSObject _) implements JSObject {
     bool webview,
     JSFunction callback,
   });
+
+  external set hl(String language);
 }

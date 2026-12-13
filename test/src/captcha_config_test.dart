@@ -7,7 +7,7 @@ void main() {
       const config = CaptchaConfig(clientKey: 'client-key');
 
       expect(config.clientKey, equals('client-key'));
-      expect(config.language, equals(CaptchaLanguage.ru));
+      expect(config.language, isNull);
       expect(config.alwaysShowChallenge, isFalse);
       expect(config.useInvisibleMode, isFalse);
       expect(config.badgePosition, equals(DPNBadgePosition.bottomRight));

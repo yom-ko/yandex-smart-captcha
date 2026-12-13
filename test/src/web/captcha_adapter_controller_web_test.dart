@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/widgets.dart'
     show
@@ -169,11 +170,13 @@ void main() {
     (tester) async {
       var renderedContainerId = '';
       bool? invisibleOption;
+      bool? hasLanguageOption;
       var executeCalls = 0;
       final smartCaptcha = _FakeSmartCaptcha._(JSObject());
       smartCaptcha.render = ((String containerId, JSObject options) {
         renderedContainerId = containerId;
         invisibleOption = _SmartCaptchaOptions._(options).invisible;
+        hasLanguageOption = options.hasProperty('hl'.toJS).toDart;
         return 1.toJS;
       }).toJS;
       smartCaptcha.subscribe =
@@ -199,6 +202,7 @@ void main() {
       expect(readyCalls, equals(1));
       expect(controller.isReady.value, isTrue);
       expect(invisibleOption, isTrue);
+      expect(hasLanguageOption, isFalse);
       final container = document.getElementById(renderedContainerId)!;
       expect(container.parentElement, jsIdentical(document.body));
       final style = window.getComputedStyle(container);
