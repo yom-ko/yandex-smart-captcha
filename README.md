@@ -38,7 +38,7 @@ On the web, `YandexSmartCaptcha` provides a host element for the Yandex SmartCap
 
 > **Note:** The height of `YandexSmartCaptcha` is calculated by the SmartCaptcha script and cannot be set directly. The resulting height is usually appropriate, but you can further adjust the widget's displayed size using `Transform.scale`, if needed.
 
-In invisible mode, `YandexSmartCaptcha` takes no space on the web, and SmartCaptcha loads as soon as the widget is mounted, regardless of where it's placed or whether it's visible on screen. The DPN badge is positioned relative to the browser window.
+In invisible mode, `YandexSmartCaptcha` takes no space, and SmartCaptcha loads as soon as the widget is mounted, regardless of where it's placed or whether it's visible on screen. The DPN badge is positioned relative to the browser window.
 
 Certain `CaptchaConfig`/`YandexSmartCaptcha` parameters (marked with `*` in the tables below) are only applicable to native platforms and have no effect on web. All other parameters, callbacks, and `CaptchaController` members remain available.
 
@@ -95,7 +95,7 @@ Flutter-level UI customization, callbacks, and an optional controller.
 | `controller`           |          | `null`  | A controller for programmatically interacting with the SmartCaptcha instance.                           |
 | `baseUrl`*             |          | `null`  | An absolute HTTP(S) URL used for domain validation and resolving origin policy issues.                  |
 
-To open links such as Privacy Notice without replacing the captcha on Android and iOS, launch them externally from `onNavigationRequest` and return `false` to cancel WebView navigation. See the [example](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart).
+To open links such as Privacy Notice without replacing the captcha on Android and iOS, launch them externally from `onNavigationRequest` and return `false` to cancel WebView navigation. See the [example](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart) for guidance.
 
 ### CaptchaController properties and methods
 
