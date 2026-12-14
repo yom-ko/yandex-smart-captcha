@@ -18,7 +18,7 @@ void main() {
       CaptchaAdapterCallbacks? callbacks,
       String? baseUrl,
     }) {
-      return CaptchaAdapterController(
+      final controller = CaptchaAdapterController(
         config: config,
         callbacks: callbacks ??
             CaptchaAdapterCallbacks(
@@ -26,6 +26,8 @@ void main() {
             ),
         baseUrl: baseUrl,
       );
+      addTearDown(controller.dispose);
+      return controller;
     }
 
     PlatformInAppWebViewControllerFake attachWebView(
@@ -49,8 +51,6 @@ void main() {
 
       expect(controller.initialData.baseUrl, WebUri('https://captcha.example'));
       expect(controller.initialData.data, contains('"sitekey":"client-key"'));
-
-      controller.dispose();
     });
 
     test('rejects a base URL that is not a valid HTTP(S) origin', () {
@@ -64,32 +64,6 @@ void main() {
           ),
         ),
       );
-    });
-
-    test('accepts viewport scales at the supported bounds', () {
-      for (final config in [
-        const CaptchaConfig(
-          clientKey: 'client-key',
-          initialScale: 0.1,
-          maximumScale: 0.1,
-        ),
-        const CaptchaConfig(
-          clientKey: 'client-key',
-          initialScale: 10.0,
-          maximumScale: 10.0,
-        ),
-      ]) {
-        final controller = createController(config: config);
-        expect(
-          controller.initialData.data,
-          contains('initial-scale=${config.initialScale}'),
-        );
-        expect(
-          controller.initialData.data,
-          contains('maximum-scale=${config.maximumScale}'),
-        );
-        controller.dispose();
-      }
     });
 
     test('delegates controller operations to the attached WebView', () async {
@@ -109,8 +83,6 @@ void main() {
           callsWidgetMethod('destroy'),
         ]),
       );
-
-      controller.dispose();
     });
 
     test(
@@ -147,8 +119,6 @@ void main() {
           wvController.evaluatedJavascriptSources,
           equals([callsWidgetMethod('destroy')]),
         );
-
-        controller.dispose();
       },
     );
 
@@ -193,8 +163,6 @@ void main() {
       expect(expiredCalls, 1);
       expect(networkErrorCalls, 1);
       expect(javaScriptErrorCalls, 1);
-
-      controller.dispose();
     });
 
     test('reports WebView evaluation failures as JavaScript errors', () async {
@@ -217,8 +185,6 @@ void main() {
       expect(errors.map((error) => error.message),
           everyElement(contains('evaluation failed')));
       expect(controller.isReady.value, isFalse);
-
-      controller.dispose();
     });
 
     test('reports absent JavaScript error metadata without inventing values',
@@ -244,18 +210,25 @@ void main() {
       expect(errors.last.message, equals('failed'));
       expect(errors.last.line, equals(42));
       expect(errors.last.column, isNull);
-      controller.dispose();
     });
 
-    test('does not touch state when disposed during destroy', () async {
-      final controller = createController();
-      final wvController = attachWebView(controller);
+    test('does not report errors when disposed during destroy', () async {
+      final errors = <CaptchaJavaScriptError>[];
+      final controller = createController(
+        callbacks: CaptchaAdapterCallbacks(
+          onChallengeSolved: (_) {},
+          onJavaScriptError: errors.add,
+        ),
+      );
+      final wvController = attachWebView(controller)
+        ..evaluateJavascriptError = StateError('evaluation failed');
       wvController.emit(CaptchaEvent.captchaReady.name);
 
       final pending = controller.destroy();
       controller.dispose();
 
       await expectLater(pending, completes);
+      expect(errors, isEmpty);
     });
 
     test('allows main-frame navigations without a URL', () {
@@ -267,8 +240,6 @@ void main() {
         ),
         NavigationActionPolicy.ALLOW,
       );
-
-      controller.dispose();
     });
 
     test('matches the initial document regardless of host casing', () {
@@ -294,8 +265,6 @@ void main() {
         NavigationActionPolicy.ALLOW,
       );
       expect(requestedUrls, isEmpty);
-
-      controller.dispose();
     });
 
     test('blocks unparseable URLs without calling the navigation callback', () {
@@ -319,8 +288,6 @@ void main() {
         NavigationActionPolicy.CANCEL,
       );
       expect(requestedUrls, isEmpty);
-
-      controller.dispose();
     });
 
     test(
@@ -348,8 +315,6 @@ void main() {
 
         await controller.execute();
         expect(wvController.evaluatedJavascriptSources, isEmpty);
-
-        controller.dispose();
       },
     );
 
@@ -381,8 +346,6 @@ void main() {
         [wvController.bridgeNonce, 'token'],
       );
       expect(solvedTokens, equals(['token']));
-
-      controller.dispose();
     });
 
     test('controller operations are safe before WebView attachment', () async {
@@ -391,8 +354,6 @@ void main() {
       await controller.execute();
       await controller.reset();
       await controller.destroy();
-
-      controller.dispose();
     });
 
     test('dispose is idempotent and ignores late WebView events', () async {

@@ -62,10 +62,19 @@ void main() {
       expect(navigationAllowed, isFalse);
     });
 
-    test('allows optional callbacks to remain unset', () {
+    test('clears optional callbacks omitted from an update', () {
       final callbacks = CaptchaAdapterCallbacks(
         onChallengeSolved: (_) {},
+        onCaptchaReady: () {},
+        onChallengeShown: () {},
+        onChallengeHidden: () {},
+        onTokenExpired: () {},
+        onNetworkError: () {},
+        onJavaScriptError: (_) {},
+        onNavigationRequest: (_) => true,
       );
+
+      callbacks.update(onChallengeSolved: (_) {});
 
       expect(callbacks.onCaptchaReady, isNull);
       expect(callbacks.onChallengeShown, isNull);

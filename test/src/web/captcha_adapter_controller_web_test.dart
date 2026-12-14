@@ -89,6 +89,7 @@ void main() {
           clientKey: 'client-key',
           language: CaptchaLanguage.en,
           alwaysShowChallenge: true,
+          badgePosition: DpnBadgePosition.topLeft,
           hideBadge: true,
           useWebViewMode: true,
         ),
@@ -124,12 +125,16 @@ void main() {
       expect(optionsObject.hl, equals('en'));
       expect(optionsObject.test, isTrue);
       expect(optionsObject.invisible, isFalse);
+      expect(optionsObject.shieldPosition, equals('top-left'));
       expect(optionsObject.hideShield, isTrue);
       expect(optionsObject.webview, isFalse);
 
       optionsObject.callback.callAsFunction(null, 'token'.toJS);
       expect(solvedToken, equals('token'));
       optionsObject.callback.callAsFunction(null, ''.toJS);
+      expect(solvedToken, isNull);
+      solvedToken = 'stale';
+      optionsObject.callback.callAsFunction(null, null);
       expect(solvedToken, isNull);
 
       subscriptions['challenge-visible']!.callAsFunction(null);
@@ -1050,6 +1055,8 @@ extension type _SmartCaptchaOptions._(JSObject _) implements JSObject {
   external bool get test;
 
   external bool get invisible;
+
+  external String get shieldPosition;
 
   external bool get hideShield;
 

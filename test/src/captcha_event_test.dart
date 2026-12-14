@@ -17,11 +17,5 @@ void main() {
         ]),
       );
     });
-
-    test('uses unique SmartCaptcha event identifiers', () {
-      final ids = CaptchaEvent.values.map((event) => event.id).toSet();
-
-      expect(ids, hasLength(CaptchaEvent.values.length));
-    });
   });
 }

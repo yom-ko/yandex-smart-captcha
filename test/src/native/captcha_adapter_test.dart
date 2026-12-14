@@ -47,6 +47,17 @@ void main() {
         .cast<Map<String, dynamic>>();
   }
 
+  Map<String, String> viewportFrom(String html) {
+    final match =
+        RegExp(r'<meta name="viewport" content="([^"]*)" />').firstMatch(html);
+
+    expect(match, isNotNull);
+    return {
+      for (final entry in match!.group(1)!.split(', '))
+        entry.split('=').first: entry.split('=').last,
+    };
+  }
+
   Map<String, dynamic> widgetOptionsFrom(String html) {
     final match = RegExp(r'const options = (\{[^\n]*\});').firstMatch(html);
 
@@ -77,10 +88,15 @@ void main() {
         final html = createCaptcha().htmlData;
 
         expect(html, contains('<meta charset="utf-8" />'));
-        expect(html, contains('width=device-width'));
-        expect(html, contains(RegExp(r'initial-scale=1(?:\.0)?')));
-        expect(html, contains('user-scalable=no'));
-        expect(html, contains(RegExp(r'maximum-scale=3(?:\.0)?')));
+        expect(
+          viewportFrom(html),
+          equals({
+            'width': 'device-width',
+            'initial-scale': '1.0',
+            'user-scalable': 'no',
+            'maximum-scale': '3.0',
+          }),
+        );
         expect(
           html,
           contains(
@@ -137,9 +153,15 @@ void main() {
             'webview': false,
           }),
         );
-        expect(html, contains('initial-scale=1.5'));
-        expect(html, contains('user-scalable=yes'));
-        expect(html, contains(RegExp(r'maximum-scale=4(?:\.0)?')));
+        expect(
+          viewportFrom(html),
+          equals({
+            'width': 'device-width',
+            'initial-scale': '1.5',
+            'user-scalable': 'yes',
+            'maximum-scale': '4.0',
+          }),
+        );
       });
 
       test('escapes JavaScript string configuration values', () {
@@ -173,22 +195,18 @@ void main() {
         expect(options['shieldPosition'], equals('center-left'));
       });
 
-      test('serializes user scaling as a safe yes-or-no value', () {
-        final enabledHtml = createCaptcha(allowUserScaling: true).htmlData;
-        final disabledHtml = createCaptcha().htmlData;
+      test('serializes viewport scales at the supported bounds', () {
+        final minimum = viewportFrom(
+          createCaptcha(initialScale: 0.1, maximumScale: 0.1).htmlData,
+        );
+        final maximum = viewportFrom(
+          createCaptcha(initialScale: 10, maximumScale: 10).htmlData,
+        );
 
-        expect(enabledHtml, contains('user-scalable=yes'));
-        expect(disabledHtml, contains('user-scalable=no'));
-      });
-
-      test('serializes valid viewport scale values', () {
-        final html = createCaptcha(
-          initialScale: 2.0,
-          maximumScale: 3.5,
-        ).htmlData;
-
-        expect(html, contains('initial-scale=2.0'));
-        expect(html, contains('maximum-scale=3.5'));
+        expect(minimum['initial-scale'], equals('0.1'));
+        expect(minimum['maximum-scale'], equals('0.1'));
+        expect(maximum['initial-scale'], equals('10.0'));
+        expect(maximum['maximum-scale'], equals('10.0'));
       });
     });
 
@@ -196,11 +214,13 @@ void main() {
       test('reports a missing SmartCaptcha script before rendering', () {
         final html = createCaptcha().htmlData;
 
-        expect(html, contains('if (!window.smartCaptcha)'));
-        expect(html, contains('"${CaptchaEvent.networkError.name}"'));
-        expect(html, contains('return;'));
+        final guard = RegExp(
+          r'if \(!window\.smartCaptcha\) \{\s*reportNetworkError\(\);\s*return;\s*\}',
+        ).firstMatch(html);
+
+        expect(guard, isNotNull);
         expect(
-          html.indexOf('return;'),
+          guard!.start,
           lessThan(
             html.indexOf('const widgetId = window.smartCaptcha.render('),
           ),
@@ -295,10 +315,16 @@ void main() {
         );
       });
 
-      test('contains captchaReady event handler', () {
+      test('reports readiness after subscribing to SmartCaptcha events', () {
         final html = createCaptcha().htmlData;
+        final readyIndex =
+            html.indexOf('emit("${CaptchaEvent.captchaReady.name}");');
 
-        expect(html, contains('emit("${CaptchaEvent.captchaReady.name}");'));
+        expect(readyIndex, isNonNegative);
+        expect(
+          readyIndex,
+          greaterThan(html.indexOf('window.smartCaptcha.subscribe(')),
+        );
       });
 
       test('passes a per-document nonce as the first bridge argument', () {
@@ -330,12 +356,13 @@ void main() {
 
         expect(
           subscribedEventsFrom(html),
-          equals(
-            CaptchaEvent.values
-                .where((event) => event.subscribable)
-                .map((event) => {'id': event.id, 'name': event.name})
-                .toList(),
-          ),
+          equals([
+            {'id': 'challenge-visible', 'name': 'challengeShown'},
+            {'id': 'challenge-hidden', 'name': 'challengeHidden'},
+            {'id': 'token-expired', 'name': 'tokenExpired'},
+            {'id': 'network-error', 'name': 'networkError'},
+            {'id': 'javascript-error', 'name': 'javaScriptError'},
+          ]),
         );
       });
 

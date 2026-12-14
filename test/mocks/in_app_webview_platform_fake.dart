@@ -66,25 +66,24 @@ class PlatformInAppWebViewControllerFake
   }
 }
 
-/// A fake [PlatformInAppWebViewWidget] that immediately invokes
-/// [PlatformInAppWebViewWidgetCreationParams.onWebViewCreated] with a
-/// [PlatformInAppWebViewControllerFake], then renders an empty placeholder
+/// A fake [PlatformInAppWebViewWidget] that renders an empty placeholder
 /// in place of the real native WebView.
+///
+/// [InAppWebView] creates a new platform widget on every rebuild, but
+/// like the real platform views, the fake WebView is created once per mount:
+/// [PlatformInAppWebViewWidgetCreationParams.onWebViewCreated] is invoked
+/// with a [PlatformInAppWebViewControllerFake] only when the WebView is
+/// mounted, and rebuilds keep the mounted WebView and its controller.
 class PlatformInAppWebViewWidgetFake extends PlatformInAppWebViewWidget {
-  /// The fake platform controller created for this widget instance.
-  final controller = PlatformInAppWebViewControllerFake();
+  PlatformInAppWebViewWidgetFake(super.params) : super.implementation();
 
-  PlatformInAppWebViewWidgetFake(super.params) : super.implementation() {
-    controller.bridgeNonce = bridgeNonceFrom(params.initialData?.data);
-    Future.microtask(() {
-      params.onWebViewCreated?.call(
-        InAppWebViewController.fromPlatform(platform: controller),
-      );
-    });
-  }
+  _FakeWebViewState? _webView;
+
+  /// The fake platform controller of the WebView built by this widget.
+  PlatformInAppWebViewControllerFake get controller => _webView!.controller;
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) => _FakeWebView(platform: this);
 
   /// Simulates Android reporting that the WebView renderer process is gone.
   void simulateRenderProcessGone() {
@@ -108,6 +107,42 @@ class PlatformInAppWebViewWidgetFake extends PlatformInAppWebViewWidget {
 
   @override
   void dispose() {}
+}
+
+class _FakeWebView extends StatefulWidget {
+  const _FakeWebView({required this.platform});
+
+  final PlatformInAppWebViewWidgetFake platform;
+
+  @override
+  State<_FakeWebView> createState() => _FakeWebViewState();
+}
+
+class _FakeWebViewState extends State<_FakeWebView> {
+  final controller = PlatformInAppWebViewControllerFake();
+
+  @override
+  void initState() {
+    super.initState();
+    final params = widget.platform.params;
+    widget.platform._webView = this;
+    controller.bridgeNonce = bridgeNonceFrom(params.initialData?.data);
+    Future.microtask(() {
+      if (!mounted) return;
+      params.onWebViewCreated?.call(
+        InAppWebViewController.fromPlatform(platform: controller),
+      );
+    });
+  }
+
+  @override
+  void didUpdateWidget(_FakeWebView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    widget.platform._webView = this;
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// A fake [InAppWebViewPlatform] that returns [PlatformInAppWebViewWidgetFake]
