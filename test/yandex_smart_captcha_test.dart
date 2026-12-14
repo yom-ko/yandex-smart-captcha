@@ -72,17 +72,11 @@ void main() {
     );
   }
 
-  /// Returns the [PlatformInAppWebViewControllerFake] backing the currently
-  /// mounted WebView.
   PlatformInAppWebViewControllerFake webViewControllerOf(WidgetTester tester) {
     final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
     return (webView.platform as PlatformInAppWebViewWidgetFake).controller;
   }
 
-  /// Pumps a [YandexSmartCaptcha] widget and returns the
-  /// [PlatformInAppWebViewControllerFake] backing its WebView,
-  /// so tests can inspect the generated HTML, simulate JavaScript
-  /// events, and verify evaluated JavaScript sources.
   Future<PlatformInAppWebViewControllerFake> pumpCaptcha(
     WidgetTester tester, {
     required CaptchaConfig config,
@@ -131,52 +125,55 @@ void main() {
       final captchaController = CaptchaController();
       addTearDown(captchaController.dispose);
 
-      await captchaController.execute();
-      await captchaController.reset();
-      await captchaController.destroy();
-      captchaController.reload();
-    });
-
-    testWidgets('reload loads SmartCaptcha again after a network error',
-        (tester) async {
-      var readyCalls = 0;
-      final captchaController = CaptchaController();
-      addTearDown(captchaController.dispose);
-      final oldWebViewController = await pumpCaptcha(
-        tester,
-        config: createConfig(),
-        controller: captchaController,
-        loadingIndicator: const Text('Loading'),
-        onCaptchaReady: () => readyCalls++,
-      );
-      oldWebViewController.emit(CaptchaEvent.networkError.name);
-      await tester.pump();
-      expect(find.text('Loading'), findsNothing);
-
-      captchaController.reload();
-      await tester.pump();
-
-      final newWebViewController = webViewControllerOf(tester);
-      expect(newWebViewController, isNot(same(oldWebViewController)));
-      expect(find.text('Loading'), findsOneWidget);
-
-      oldWebViewController.emit(CaptchaEvent.captchaReady.name);
-      expect(readyCalls, isZero);
+      await expectLater(captchaController.execute(), completes);
+      await expectLater(captchaController.reset(), completes);
+      await expectLater(captchaController.destroy(), completes);
+      expect(captchaController.reload, returnsNormally);
       expect(captchaController.isReady.value, isFalse);
-
-      newWebViewController.emit(CaptchaEvent.captchaReady.name);
-      await tester.pump();
-
-      expect(readyCalls, equals(1));
-      expect(captchaController.isReady.value, isTrue);
-      expect(find.text('Loading'), findsNothing);
-      await captchaController.execute();
-      expect(oldWebViewController.evaluatedJavascriptSources, isEmpty);
-      expect(
-        newWebViewController.evaluatedJavascriptSources.single,
-        callsWidgetMethod('execute'),
-      );
     });
+
+    testWidgets(
+      'reload reloads SmartCaptcha after a network error',
+      (tester) async {
+        var readyCalls = 0;
+        final captchaController = CaptchaController();
+        addTearDown(captchaController.dispose);
+        final oldWebViewController = await pumpCaptcha(
+          tester,
+          config: createConfig(),
+          controller: captchaController,
+          loadingIndicator: const Text('Loading'),
+          onCaptchaReady: () => readyCalls++,
+        );
+        oldWebViewController.emit(CaptchaEvent.networkError.name);
+        await tester.pump();
+        expect(find.text('Loading'), findsNothing);
+
+        captchaController.reload();
+        await tester.pump();
+
+        final newWebViewController = webViewControllerOf(tester);
+        expect(newWebViewController, isNot(same(oldWebViewController)));
+        expect(find.text('Loading'), findsOneWidget);
+
+        oldWebViewController.emit(CaptchaEvent.captchaReady.name);
+        expect(readyCalls, isZero);
+        expect(captchaController.isReady.value, isFalse);
+
+        newWebViewController.emit(CaptchaEvent.captchaReady.name);
+        await tester.pump();
+
+        expect(readyCalls, equals(1));
+        expect(captchaController.isReady.value, isTrue);
+        expect(find.text('Loading'), findsNothing);
+        await captchaController.execute();
+        expect(oldWebViewController.evaluatedJavascriptSources, isEmpty);
+        expect(
+          newWebViewController.evaluatedJavascriptSources.single,
+          callsWidgetMethod('execute'),
+        );
+      },
+    );
 
     testWidgets('reload restores SmartCaptcha after destroy', (tester) async {
       final captchaController = CaptchaController();
@@ -186,8 +183,10 @@ void main() {
         config: createConfig(),
         controller: captchaController,
       );
+
       webViewController.emit(CaptchaEvent.captchaReady.name);
       await captchaController.destroy();
+
       expect(captchaController.isReady.value, isFalse);
 
       captchaController.reload();
@@ -197,126 +196,139 @@ void main() {
       expect(captchaController.isReady.value, isTrue);
     });
 
-    testWidgets('reload has no effect after the widget is removed',
-        (tester) async {
-      final captchaController = CaptchaController();
-      addTearDown(captchaController.dispose);
-      await pumpCaptcha(
-        tester,
-        config: createConfig(),
-        controller: captchaController,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
+    testWidgets(
+      'reload has no effect after the widget is removed',
+      (tester) async {
+        final captchaController = CaptchaController();
+        addTearDown(captchaController.dispose);
+        await pumpCaptcha(
+          tester,
+          config: createConfig(),
+          controller: captchaController,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
 
-      captchaController.reload();
-      await tester.pump();
+        captchaController.reload();
+        await tester.pump();
 
-      expect(tester.takeException(), isNull);
-      expect(captchaController.isReady.value, isFalse);
-    });
+        expect(tester.takeException(), isNull);
+        expect(captchaController.isReady.value, isFalse);
+      },
+    );
 
-    testWidgets('runs SmartCaptcha execute, reset, and destroy scripts',
-        (tester) async {
-      final captchaController = CaptchaController();
-      addTearDown(captchaController.dispose);
-      final webViewController = await pumpCaptcha(
-        tester,
-        config: createConfig(),
-        controller: captchaController,
-      );
-      await tester.pump();
-      webViewController.emit(CaptchaEvent.captchaReady.name);
+    testWidgets(
+      'runs SmartCaptcha execute, reset, and destroy methods',
+      (tester) async {
+        final captchaController = CaptchaController();
+        addTearDown(captchaController.dispose);
+        final webViewController = await pumpCaptcha(
+          tester,
+          config: createConfig(),
+          controller: captchaController,
+        );
 
-      await captchaController.execute();
-      await captchaController.reset();
-      await captchaController.destroy();
+        await tester.pump();
+        webViewController.emit(CaptchaEvent.captchaReady.name);
 
-      expect(
-        webViewController.evaluatedJavascriptSources,
-        equals([
-          callsWidgetMethod('execute'),
-          callsWidgetMethod('reset'),
-          callsWidgetMethod('destroy'),
-        ]),
-      );
-    });
+        await captchaController.execute();
+        await captchaController.reset();
+        await captchaController.destroy();
 
-    testWidgets('hands the ready WebView over to a replacement controller',
-        (tester) async {
-      final oldController = CaptchaController();
-      addTearDown(oldController.dispose);
-      final newController = CaptchaController();
-      addTearDown(newController.dispose);
-      final webViewController = await pumpCaptcha(
-        tester,
-        config: createConfig(),
-        controller: oldController,
-      );
-      await tester.pump();
-      webViewController.emit(CaptchaEvent.captchaReady.name);
+        expect(
+          webViewController.evaluatedJavascriptSources,
+          equals([
+            callsWidgetMethod('execute'),
+            callsWidgetMethod('reset'),
+            callsWidgetMethod('destroy'),
+          ]),
+        );
+      },
+    );
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: captchaWidget(
-            config: createConfig(),
-            controller: newController,
+    testWidgets(
+      'hands the ready WebView over to a replacement controller',
+      (tester) async {
+        final oldController = CaptchaController();
+        addTearDown(oldController.dispose);
+        final newController = CaptchaController();
+        addTearDown(newController.dispose);
+
+        final webViewController = await pumpCaptcha(
+          tester,
+          config: createConfig(),
+          controller: oldController,
+        );
+        await tester.pump();
+
+        webViewController.emit(CaptchaEvent.captchaReady.name);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: captchaWidget(
+              config: createConfig(),
+              controller: newController,
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      expect(webViewControllerOf(tester), same(webViewController));
-      expect(oldController.isReady.value, isFalse);
-      expect(newController.isReady.value, isTrue);
+        expect(webViewControllerOf(tester), same(webViewController));
+        expect(oldController.isReady.value, isFalse);
+        expect(newController.isReady.value, isTrue);
 
-      await oldController.execute();
-      expect(webViewController.evaluatedJavascriptSources, isEmpty);
+        await oldController.execute();
+        expect(webViewController.evaluatedJavascriptSources, isEmpty);
 
-      await newController.execute();
-      expect(
-        webViewController.evaluatedJavascriptSources,
-        equals([callsWidgetMethod('execute')]),
-      );
-    });
+        await newController.execute();
+        expect(
+          webViewController.evaluatedJavascriptSources,
+          equals([callsWidgetMethod('execute')]),
+        );
+      },
+    );
 
-    testWidgets('updates callbacks when widget properties change',
-        (tester) async {
-      final config = createConfig();
-      var initialReadyCalls = 0;
-      var updatedReadyCalls = 0;
-      final webViewController = await pumpCaptcha(
-        tester,
-        config: config,
-        onCaptchaReady: () => initialReadyCalls++,
-      );
-      await tester.pump();
+    testWidgets(
+      'updates callbacks when widget properties change',
+      (tester) async {
+        final config = createConfig();
+        var initialReadyCalls = 0;
+        var updatedReadyCalls = 0;
 
-      webViewController.emit(CaptchaEvent.captchaReady.name);
-      expect(initialReadyCalls, equals(1));
+        final webViewController = await pumpCaptcha(
+          tester,
+          config: config,
+          onCaptchaReady: () => initialReadyCalls++,
+        );
+        await tester.pump();
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: captchaWidget(
-            config: config,
-            onCaptchaReady: () => updatedReadyCalls++,
+        webViewController.emit(CaptchaEvent.captchaReady.name);
+        expect(initialReadyCalls, equals(1));
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: captchaWidget(
+              config: config,
+              onCaptchaReady: () => updatedReadyCalls++,
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      webViewController.emit(CaptchaEvent.captchaReady.name);
+        webViewController.emit(CaptchaEvent.captchaReady.name);
 
-      expect(initialReadyCalls, equals(1));
-      expect(updatedReadyCalls, equals(1));
-    });
+        expect(initialReadyCalls, equals(1));
+        expect(updatedReadyCalls, equals(1));
+      },
+    );
 
     testWidgets(
       'recreates the adapter when configuration or base URL changes',
       (tester) async {
         final captchaController = CaptchaController();
         addTearDown(captchaController.dispose);
+
         final oldWebViewController = await pumpCaptcha(
           tester,
           config: createConfig(language: CaptchaLanguage.ru),
@@ -339,9 +351,9 @@ void main() {
 
         final replacementWebView =
             tester.widget<InAppWebView>(find.byType(InAppWebView));
-        final replacementWebViewController = webViewControllerOf(tester);
         final replacementHtml =
             replacementWebView.platform.params.initialData?.data ?? '';
+        final replacementWebViewController = webViewControllerOf(tester);
 
         expect(
           replacementWebViewController,
@@ -365,7 +377,7 @@ void main() {
     );
 
     testWidgets(
-      'detaches its WebView controller when disposed',
+      'does not run methods after the widget is removed',
       (tester) async {
         final captchaController = CaptchaController();
         addTearDown(captchaController.dispose);
@@ -376,7 +388,12 @@ void main() {
         );
         await tester.pump();
 
+        webViewController.emit(CaptchaEvent.captchaReady.name);
+        expect(captchaController.isReady.value, isTrue);
+
         await tester.pumpWidget(const SizedBox.shrink());
+        await captchaController.execute();
+        await captchaController.reset();
         await captchaController.destroy();
 
         expect(webViewController.evaluatedJavascriptSources, isEmpty);
@@ -391,12 +408,35 @@ void main() {
         expect(captchaController.isReady.value, isFalse);
       });
 
-      testWidgets('becomes true and notifies when SmartCaptcha is ready',
-          (tester) async {
+      testWidgets(
+        'becomes true when SmartCaptcha is ready',
+        (tester) async {
+          final captchaController = CaptchaController();
+          addTearDown(captchaController.dispose);
+
+          var notifications = 0;
+          captchaController.isReady.addListener(() => notifications++);
+
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            controller: captchaController,
+          );
+          await tester.pump();
+
+          expect(captchaController.isReady.value, isFalse);
+
+          webViewController.emit(CaptchaEvent.captchaReady.name);
+
+          expect(captchaController.isReady.value, isTrue);
+          expect(notifications, equals(1));
+        },
+      );
+
+      testWidgets('becomes false when the widget is destroyed', (tester) async {
         final captchaController = CaptchaController();
         addTearDown(captchaController.dispose);
-        var notifications = 0;
-        captchaController.isReady.addListener(() => notifications++);
+
         final webViewController = await pumpCaptcha(
           tester,
           config: createConfig(),
@@ -404,23 +444,6 @@ void main() {
         );
         await tester.pump();
 
-        expect(captchaController.isReady.value, isFalse);
-
-        webViewController.emit(CaptchaEvent.captchaReady.name);
-
-        expect(captchaController.isReady.value, isTrue);
-        expect(notifications, equals(1));
-      });
-
-      testWidgets('becomes false after destroy', (tester) async {
-        final captchaController = CaptchaController();
-        addTearDown(captchaController.dispose);
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          controller: captchaController,
-        );
-        await tester.pump();
         webViewController.emit(CaptchaEvent.captchaReady.name);
 
         await captchaController.destroy();
@@ -431,12 +454,14 @@ void main() {
       testWidgets('becomes false when the widget is disposed', (tester) async {
         final captchaController = CaptchaController();
         addTearDown(captchaController.dispose);
+
         final webViewController = await pumpCaptcha(
           tester,
           config: createConfig(),
           controller: captchaController,
         );
         await tester.pump();
+
         webViewController.emit(CaptchaEvent.captchaReady.name);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -444,36 +469,40 @@ void main() {
         expect(captchaController.isReady.value, isFalse);
       });
 
-      testWidgets('stays false until the recreated adapter is ready',
-          (tester) async {
-        final captchaController = CaptchaController();
-        addTearDown(captchaController.dispose);
-        final oldWebViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(language: CaptchaLanguage.ru),
-          controller: captchaController,
-        );
-        await tester.pump();
-        oldWebViewController.emit(CaptchaEvent.captchaReady.name);
-        expect(captchaController.isReady.value, isTrue);
+      testWidgets(
+        'stays false until the recreated adapter is ready',
+        (tester) async {
+          final captchaController = CaptchaController();
+          addTearDown(captchaController.dispose);
 
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: captchaWidget(
-              config: createConfig(language: CaptchaLanguage.en),
-              controller: captchaController,
+          final oldWebViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(language: CaptchaLanguage.ru),
+            controller: captchaController,
+          );
+          await tester.pump();
+
+          oldWebViewController.emit(CaptchaEvent.captchaReady.name);
+          expect(captchaController.isReady.value, isTrue);
+
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: captchaWidget(
+                config: createConfig(language: CaptchaLanguage.en),
+                controller: captchaController,
+              ),
             ),
-          ),
-        );
-        await tester.pump();
+          );
+          await tester.pump();
 
-        expect(captchaController.isReady.value, isFalse);
+          expect(captchaController.isReady.value, isFalse);
 
-        webViewControllerOf(tester).emit(CaptchaEvent.captchaReady.name);
+          webViewControllerOf(tester).emit(CaptchaEvent.captchaReady.name);
 
-        expect(captchaController.isReady.value, isTrue);
-      });
+          expect(captchaController.isReady.value, isTrue);
+        },
+      );
 
       testWidgets(
         'recovers after the WebView content process is lost',
@@ -481,6 +510,7 @@ void main() {
           var readyCalls = 0;
           final captchaController = CaptchaController();
           addTearDown(captchaController.dispose);
+
           final oldWebViewController = await pumpCaptcha(
             tester,
             config: createConfig(),
@@ -488,6 +518,7 @@ void main() {
             onCaptchaReady: () => readyCalls++,
           );
           await tester.pump();
+
           oldWebViewController.emit(CaptchaEvent.captchaReady.name);
           expect(captchaController.isReady.value, isTrue);
 
@@ -497,10 +528,13 @@ void main() {
           await tester.pump();
 
           expect(captchaController.isReady.value, isFalse);
+
           await captchaController.execute();
+
           expect(oldWebViewController.evaluatedJavascriptSources, isEmpty);
 
           final replacementWebViewController = webViewControllerOf(tester);
+
           replacementWebViewController.emit(CaptchaEvent.captchaReady.name);
 
           expect(readyCalls, 2);
@@ -514,25 +548,29 @@ void main() {
         },
       );
 
-      testWidgets('is not updated after the controller is disposed',
-          (tester) async {
-        final captchaController = CaptchaController();
-        addTearDown(captchaController.dispose);
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          controller: captchaController,
-        );
-        await tester.pump();
+      testWidgets(
+        'is not updated after the controller is disposed',
+        (tester) async {
+          final captchaController = CaptchaController();
+          addTearDown(captchaController.dispose);
 
-        captchaController.dispose();
-        webViewController.emit(CaptchaEvent.captchaReady.name);
-        await tester.pumpWidget(const SizedBox.shrink());
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            controller: captchaController,
+          );
+          await tester.pump();
 
-        expect(tester.takeException(), isNull);
-      });
+          captchaController.dispose();
 
-      group('with a listener outside the captcha subtree', () {
+          webViewController.emit(CaptchaEvent.captchaReady.name);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      group('with a listener outside the SmartCaptcha subtree', () {
         Widget readyListenerApp(
           CaptchaController controller, {
           bool showCaptcha = true,
@@ -568,6 +606,7 @@ void main() {
           addTearDown(captchaController.dispose);
           await tester.pumpWidget(readyListenerApp(captchaController));
           await tester.pump();
+
           expect(find.text('ready=false'), findsOneWidget);
 
           await emitReady(tester);
@@ -575,33 +614,42 @@ void main() {
           expect(find.text('ready=true'), findsOneWidget);
         });
 
-        testWidgets('is notified without errors when the widget is removed',
-            (tester) async {
-          final captchaController = CaptchaController();
-          addTearDown(captchaController.dispose);
-          await tester.pumpWidget(readyListenerApp(captchaController));
-          await tester.pump();
-          await emitReady(tester);
+        testWidgets(
+          'is notified without errors when the widget is removed',
+          (tester) async {
+            final captchaController = CaptchaController();
+            addTearDown(captchaController.dispose);
 
-          await tester.pumpWidget(
-            readyListenerApp(captchaController, showCaptcha: false),
-          );
+            await tester.pumpWidget(readyListenerApp(captchaController));
+            await tester.pump();
 
-          expect(tester.takeException(), isNull);
-          expect(captchaController.isReady.value, isFalse);
+            await emitReady(tester);
 
-          await tester.pump();
+            await tester.pumpWidget(
+              readyListenerApp(
+                captchaController,
+                showCaptcha: false,
+              ),
+            );
 
-          expect(find.text('ready=false'), findsOneWidget);
-        });
+            expect(tester.takeException(), isNull);
+            expect(captchaController.isReady.value, isFalse);
+
+            await tester.pump();
+
+            expect(find.text('ready=false'), findsOneWidget);
+          },
+        );
 
         testWidgets(
           'is notified without errors when the adapter is recreated',
           (tester) async {
             final captchaController = CaptchaController();
             addTearDown(captchaController.dispose);
+
             await tester.pumpWidget(readyListenerApp(captchaController));
             await tester.pump();
+
             await emitReady(tester);
 
             await tester.pumpWidget(
@@ -631,18 +679,18 @@ void main() {
             addTearDown(oldController.dispose);
             final newController = CaptchaController();
             addTearDown(newController.dispose);
+
             await tester.pumpWidget(readyListenerApp(oldController));
             await tester.pump();
+
             await emitReady(tester);
 
             await tester.pumpWidget(readyListenerApp(newController));
-
-            expect(tester.takeException(), isNull);
-
             await tester.pump();
 
-            expect(oldController.isReady.value, isFalse);
+            expect(tester.takeException(), isNull);
             expect(newController.isReady.value, isTrue);
+            expect(oldController.isReady.value, isFalse);
             expect(find.text('ready=true'), findsOneWidget);
           },
         );
@@ -756,7 +804,7 @@ void main() {
             controller: previous,
             onChallengeSolved: (_) => previousCallbackCalls++,
           );
-          webView.emit(CaptchaEvent.captchaReady.name, []);
+          webView.emit(CaptchaEvent.captchaReady.name);
           expect(previous.isReady.value, isTrue);
 
           await tester.pumpWidget(
@@ -832,6 +880,7 @@ void main() {
           origin: WebUri('https://captcha.example'),
           resources: [PermissionResourceType.CAMERA],
         );
+
         final response = await webView.platform.params.onPermissionRequest!(
           InAppWebViewController.fromPlatform(platform: webViewController),
           request,
@@ -881,11 +930,11 @@ void main() {
             ),
           );
 
+          expect(requestedUrl, isNot(isA<WebUri>()));
           expect(
             requestedUrl,
             equals(Uri.parse('https://captcha.example/path')),
           );
-          expect(requestedUrl, isNot(isA<WebUri>()));
           expect(policy, equals(NavigationActionPolicy.CANCEL));
         },
       );
@@ -945,6 +994,7 @@ void main() {
             ),
             equals(NavigationActionPolicy.ALLOW),
           );
+
           expect(requestedUrls, isEmpty);
 
           expect(
@@ -960,21 +1010,23 @@ void main() {
     });
 
     group('event wiring', () {
-      testWidgets('shows the loading indicator until captchaReady fires',
-          (tester) async {
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          loadingIndicator: const Text('Loading'),
-        );
+      testWidgets(
+        'shows the loading indicator until captchaReady fires',
+        (tester) async {
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            loadingIndicator: const Text('Loading'),
+          );
 
-        expect(find.text('Loading'), findsOneWidget);
+          expect(find.text('Loading'), findsOneWidget);
 
-        webViewController.emit(CaptchaEvent.captchaReady.name);
-        await tester.pump();
+          webViewController.emit(CaptchaEvent.captchaReady.name);
+          await tester.pump();
 
-        expect(find.text('Loading'), findsNothing);
-      });
+          expect(find.text('Loading'), findsNothing);
+        },
+      );
 
       testWidgets(
         'keeps the loading indicator hidden across rebuilds and shows it '
@@ -987,148 +1039,174 @@ void main() {
                   loadingIndicator: const Text('Loading'),
                 ),
               );
+
           final webViewController = await pumpCaptcha(
             tester,
             config: createConfig(language: CaptchaLanguage.ru),
             loadingIndicator: const Text('Loading'),
           );
+
           webViewController.emit(CaptchaEvent.captchaReady.name);
+
           await tester.pump();
           expect(find.text('Loading'), findsNothing);
 
           await tester.pumpWidget(build(CaptchaLanguage.ru));
           await tester.pump();
+
           expect(webViewControllerOf(tester), same(webViewController));
           expect(find.text('Loading'), findsNothing);
 
           await tester.pumpWidget(build(CaptchaLanguage.en));
           await tester.pump();
+
           expect(webViewControllerOf(tester), isNot(same(webViewController)));
           expect(find.text('Loading'), findsOneWidget);
         },
       );
 
-      testWidgets('calls onCaptchaReady when captchaReady fires',
-          (tester) async {
-        var calls = 0;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onCaptchaReady: () => calls++,
-        );
+      testWidgets(
+        'keeps the loading indicator hidden after repeated ready events',
+        (tester) async {
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            loadingIndicator: const Text('Loading'),
+          );
 
-        webViewController.emit(CaptchaEvent.captchaReady.name);
+          webViewController.emit(CaptchaEvent.captchaReady.name);
+          await tester.pump();
+          webViewController.emit(CaptchaEvent.captchaReady.name);
+          await tester.pump();
 
-        expect(calls, equals(1));
-      });
+          expect(find.text('Loading'), findsNothing);
+        },
+      );
 
       testWidgets(
-          'keeps the loading indicator hidden after repeated ready events',
-          (tester) async {
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          loadingIndicator: const Text('Loading'),
-        );
+        'calls onCaptchaReady when captchaReady fires',
+        (tester) async {
+          var calls = 0;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onCaptchaReady: () => calls++,
+          );
 
-        webViewController.emit(CaptchaEvent.captchaReady.name);
-        await tester.pump();
-        webViewController.emit(CaptchaEvent.captchaReady.name);
-        await tester.pump();
+          webViewController.emit(CaptchaEvent.captchaReady.name);
 
-        expect(find.text('Loading'), findsNothing);
-      });
+          expect(calls, equals(1));
+        },
+      );
 
-      testWidgets('calls onChallengeShown when challengeShown fires',
-          (tester) async {
-        var calls = 0;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onChallengeShown: () => calls++,
-        );
+      testWidgets(
+        'calls onChallengeShown when challengeShown fires',
+        (tester) async {
+          var calls = 0;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onChallengeShown: () => calls++,
+          );
 
-        webViewController.emit(CaptchaEvent.challengeShown.name);
+          webViewController.emit(CaptchaEvent.challengeShown.name);
 
-        expect(calls, equals(1));
-      });
+          expect(calls, equals(1));
+        },
+      );
 
-      testWidgets('calls onChallengeHidden when challengeHidden fires',
-          (tester) async {
-        var calls = 0;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onChallengeHidden: () => calls++,
-        );
+      testWidgets(
+        'calls onChallengeHidden when challengeHidden fires',
+        (tester) async {
+          var calls = 0;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onChallengeHidden: () => calls++,
+          );
 
-        webViewController.emit(CaptchaEvent.challengeHidden.name);
+          webViewController.emit(CaptchaEvent.challengeHidden.name);
 
-        expect(calls, equals(1));
-      });
+          expect(calls, equals(1));
+        },
+      );
 
-      testWidgets('calls onTokenExpired when tokenExpired fires',
-          (tester) async {
-        var calls = 0;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onTokenExpired: () => calls++,
-        );
+      testWidgets(
+        'calls onTokenExpired when tokenExpired fires',
+        (tester) async {
+          var calls = 0;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onTokenExpired: () => calls++,
+          );
 
-        webViewController.emit(CaptchaEvent.tokenExpired.name);
+          webViewController.emit(CaptchaEvent.tokenExpired.name);
 
-        expect(calls, equals(1));
-      });
+          expect(calls, equals(1));
+        },
+      );
 
-      testWidgets('calls onNetworkError when networkError fires',
-          (tester) async {
-        var calls = 0;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onNetworkError: () => calls++,
-        );
+      testWidgets(
+        'calls onNetworkError when networkError fires',
+        (tester) async {
+          var calls = 0;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onNetworkError: () => calls++,
+          );
 
-        webViewController.emit(CaptchaEvent.networkError.name);
+          webViewController.emit(CaptchaEvent.networkError.name);
 
-        expect(calls, equals(1));
-      });
+          expect(calls, equals(1));
+        },
+      );
 
-      testWidgets('calls onJavaScriptError when javaScriptError fires',
-          (tester) async {
-        CaptchaJavaScriptError? receivedError;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onJavaScriptError: (error) => receivedError = error,
-        );
+      testWidgets(
+        'calls onJavaScriptError when javaScriptError fires',
+        (tester) async {
+          CaptchaJavaScriptError? receivedError;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onJavaScriptError: (error) => receivedError = error,
+          );
 
-        webViewController.emit(CaptchaEvent.javaScriptError.name, [
-          {'filename': 'captcha.js', 'message': 'failed', 'col': 7, 'line': 42},
-        ]);
+          webViewController.emit(CaptchaEvent.javaScriptError.name, [
+            {
+              'filename': 'captcha.js',
+              'message': 'failed',
+              'col': 7,
+              'line': 42
+            },
+          ]);
 
-        expect(receivedError?.filename, equals('captcha.js'));
-        expect(receivedError?.message, equals('failed'));
-        expect(receivedError?.column, equals(7));
-        expect(receivedError?.line, equals(42));
-      });
+          expect(receivedError?.filename, equals('captcha.js'));
+          expect(receivedError?.message, equals('failed'));
+          expect(receivedError?.column, equals(7));
+          expect(receivedError?.line, equals(42));
+        },
+      );
 
-      testWidgets('ignores optional event callbacks when they are omitted',
-          (tester) async {
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-        );
+      testWidgets(
+        'ignores optional event callbacks when they are omitted',
+        (tester) async {
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+          );
 
-        webViewController.emit(CaptchaEvent.challengeShown.name);
-        webViewController.emit(CaptchaEvent.challengeHidden.name);
-        webViewController.emit(CaptchaEvent.tokenExpired.name);
-        webViewController.emit(CaptchaEvent.networkError.name);
-        webViewController.emit(CaptchaEvent.javaScriptError.name);
+          webViewController.emit(CaptchaEvent.captchaReady.name);
+          webViewController.emit(CaptchaEvent.challengeShown.name);
+          webViewController.emit(CaptchaEvent.challengeHidden.name);
+          webViewController.emit(CaptchaEvent.tokenExpired.name);
+          webViewController.emit(CaptchaEvent.networkError.name);
+          webViewController.emit(CaptchaEvent.javaScriptError.name);
 
-        expect(tester.takeException(), isNull);
-      });
+          expect(tester.takeException(), isNull);
+        },
+      );
 
       testWidgets(
         'calls onChallengeSolved with the token from challengeSolved',
@@ -1140,8 +1218,10 @@ void main() {
             onChallengeSolved: (token) => receivedToken = token,
           );
 
-          webViewController
-              .emit(CaptchaEvent.challengeSolved.name, ['a-token']);
+          webViewController.emit(
+            CaptchaEvent.challengeSolved.name,
+            ['a-token'],
+          );
 
           expect(receivedToken, equals('a-token'));
         },
@@ -1163,32 +1243,53 @@ void main() {
         },
       );
 
-      testWidgets('calls onChallengeSolved with null when no token is passed',
-          (tester) async {
-        String? receivedToken = 'not-null';
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onChallengeSolved: (token) => receivedToken = token,
-        );
+      testWidgets(
+        'calls onChallengeSolved with null when the token is empty',
+        (tester) async {
+          String? receivedToken = 'not-null';
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onChallengeSolved: (token) => receivedToken = token,
+          );
 
-        webViewController.emit(CaptchaEvent.challengeSolved.name, []);
+          webViewController.emit(CaptchaEvent.challengeSolved.name, ['']);
 
-        expect(receivedToken, isNull);
-      });
+          expect(receivedToken, isNull);
+        },
+      );
 
-      testWidgets('stringifies a non-string challenge token', (tester) async {
-        String? receivedToken;
-        final webViewController = await pumpCaptcha(
-          tester,
-          config: createConfig(),
-          onChallengeSolved: (token) => receivedToken = token,
-        );
+      testWidgets(
+        'calls onChallengeSolved with null when no token is passed',
+        (tester) async {
+          String? receivedToken = 'not-null';
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onChallengeSolved: (token) => receivedToken = token,
+          );
 
-        webViewController.emit(CaptchaEvent.challengeSolved.name, [42]);
+          webViewController.emit(CaptchaEvent.challengeSolved.name, []);
 
-        expect(receivedToken, equals('42'));
-      });
+          expect(receivedToken, isNull);
+        },
+      );
+
+      testWidgets(
+        'stringifies a non-string challenge token',
+        (tester) async {
+          String? receivedToken;
+          final webViewController = await pumpCaptcha(
+            tester,
+            config: createConfig(),
+            onChallengeSolved: (token) => receivedToken = token,
+          );
+
+          webViewController.emit(CaptchaEvent.challengeSolved.name, [42]);
+
+          expect(receivedToken, equals('42'));
+        },
+      );
     });
 
     group('rendering', () {

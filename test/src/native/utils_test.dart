@@ -82,16 +82,22 @@ void main() {
 
   group('removeTrailingSlash', () {
     test('removes a single trailing slash', () {
-      expect(removeTrailingSlash('https://captcha.example/'),
-          'https://captcha.example');
-      expect(removeTrailingSlash('https://captcha.example//'),
-          'https://captcha.example/');
+      expect(
+        removeTrailingSlash('https://captcha.example/'),
+        equals('https://captcha.example'),
+      );
+      expect(
+        removeTrailingSlash('https://captcha.example//'),
+        equals('https://captcha.example/'),
+      );
     });
 
     test('keeps URLs without a trailing slash unchanged', () {
-      expect(removeTrailingSlash('https://captcha.example'),
-          'https://captcha.example');
-      expect(removeTrailingSlash(''), '');
+      expect(
+        removeTrailingSlash('https://captcha.example'),
+        equals('https://captcha.example'),
+      );
+      expect(removeTrailingSlash(''), isEmpty);
     });
   });
 

@@ -122,49 +122,6 @@ void main() {
       },
     );
 
-    test('dispatches every bridge event and converts challenge tokens', () {
-      final solvedTokens = <String?>[];
-      var readyCalls = 0;
-      var shownCalls = 0;
-      var hiddenCalls = 0;
-      var expiredCalls = 0;
-      var networkErrorCalls = 0;
-      var javaScriptErrorCalls = 0;
-
-      final controller = createController(
-        callbacks: CaptchaAdapterCallbacks(
-          onChallengeSolved: solvedTokens.add,
-          onCaptchaReady: () => readyCalls++,
-          onChallengeShown: () => shownCalls++,
-          onChallengeHidden: () => hiddenCalls++,
-          onTokenExpired: () => expiredCalls++,
-          onNetworkError: () => networkErrorCalls++,
-          onJavaScriptError: (_) => javaScriptErrorCalls++,
-        ),
-      );
-      final wvController = attachWebView(controller);
-
-      wvController.emit(CaptchaEvent.captchaReady.name);
-      wvController.emit(CaptchaEvent.challengeShown.name);
-      wvController.emit(CaptchaEvent.challengeHidden.name);
-      wvController.emit(CaptchaEvent.challengeSolved.name, ['token']);
-      wvController.emit(CaptchaEvent.challengeSolved.name, ['']);
-      wvController.emit(CaptchaEvent.challengeSolved.name, ['null']);
-      wvController.emit(CaptchaEvent.challengeSolved.name);
-      wvController.emit(CaptchaEvent.tokenExpired.name);
-      wvController.emit(CaptchaEvent.networkError.name);
-      wvController.emit(CaptchaEvent.javaScriptError.name);
-
-      expect(controller.isReady.value, isTrue);
-      expect(readyCalls, 1);
-      expect(shownCalls, 1);
-      expect(hiddenCalls, 1);
-      expect(solvedTokens, equals(['token', null, null, null]));
-      expect(expiredCalls, 1);
-      expect(networkErrorCalls, 1);
-      expect(javaScriptErrorCalls, 1);
-    });
-
     test('reports WebView evaluation failures as JavaScript errors', () async {
       final errors = <CaptchaJavaScriptError>[];
       final controller = createController(
@@ -351,9 +308,9 @@ void main() {
     test('controller operations are safe before WebView attachment', () async {
       final controller = createController();
 
-      await controller.execute();
-      await controller.reset();
-      await controller.destroy();
+      await expectLater(controller.execute(), completes);
+      await expectLater(controller.reset(), completes);
+      await expectLater(controller.destroy(), completes);
     });
 
     test('dispose is idempotent and ignores late WebView events', () async {

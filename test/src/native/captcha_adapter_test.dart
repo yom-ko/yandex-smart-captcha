@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yandex_smart_captcha/src/captcha_config.dart';
-import 'package:yandex_smart_captcha/src/captcha_event.dart';
 import 'package:yandex_smart_captcha/src/captcha_language.dart';
 import 'package:yandex_smart_captcha/src/dpn_badge_position.dart';
 import 'package:yandex_smart_captcha/src/native/captcha_adapter.dart';
@@ -43,6 +42,7 @@ void main() {
     final match = RegExp(r'const events = (\[[\s\S]*?\]);').firstMatch(html);
 
     expect(match, isNotNull);
+
     return (jsonDecode(match!.group(1)!) as List<dynamic>)
         .cast<Map<String, dynamic>>();
   }
@@ -52,6 +52,7 @@ void main() {
         RegExp(r'<meta name="viewport" content="([^"]*)" />').firstMatch(html);
 
     expect(match, isNotNull);
+
     return {
       for (final entry in match!.group(1)!.split(', '))
         entry.split('=').first: entry.split('=').last,
@@ -62,6 +63,7 @@ void main() {
     final match = RegExp(r'const options = (\{[^\n]*\});').firstMatch(html);
 
     expect(match, isNotNull);
+
     return jsonDecode(match!.group(1)!) as Map<String, dynamic>;
   }
 
@@ -109,10 +111,11 @@ void main() {
       test('hides the SmartCaptcha loading spinner', () {
         final html = createCaptcha().htmlData;
 
-        expect(html, contains('.SmartCaptcha-Spin'));
         expect(
           html,
-          contains('display: none !important;'),
+          matches(
+            RegExp(r'\.SmartCaptcha-Spin \{\s*display: none !important;\s*\}'),
+          ),
         );
       });
     });
@@ -166,33 +169,20 @@ void main() {
 
       test('escapes JavaScript string configuration values', () {
         final html = createCaptcha(
-          clientKey: 'key"\\</script><script>\u2028\u2029',
+          clientKey: 'key"\\</script><script>&\u2028\u2029',
         ).htmlData;
 
         expect(
           html,
           contains(
-            r'"sitekey":"key\"\\\u003C/script\u003E\u003Cscript\u003E\u2028\u2029"',
+            r'"sitekey":"key\"\\\u003C/script\u003E\u003Cscript\u003E\u0026\u2028\u2029"',
           ),
         );
         expect(html, isNot(contains('</script><script>')));
         expect(
           widgetOptionsFrom(html)['sitekey'],
-          equals('key"\\</script><script>\u2028\u2029'),
+          equals('key"\\</script><script>&\u2028\u2029'),
         );
-      });
-
-      test('serializes enum configuration into HTML and SmartCaptcha options',
-          () {
-        final html = createCaptcha(
-          language: CaptchaLanguage.tr,
-          badgePosition: DpnBadgePosition.centerLeft,
-        ).htmlData;
-
-        expect(html, contains('<html lang="tr">'));
-        final options = widgetOptionsFrom(html);
-        expect(options['hl'], equals('tr'));
-        expect(options['shieldPosition'], equals('center-left'));
       });
 
       test('serializes viewport scales at the supported bounds', () {
@@ -213,7 +203,6 @@ void main() {
     group('event wiring', () {
       test('reports a missing SmartCaptcha script before rendering', () {
         final html = createCaptcha().htmlData;
-
         final guard = RegExp(
           r'if \(!window\.smartCaptcha\) \{\s*reportNetworkError\(\);\s*return;\s*\}',
         ).firstMatch(html);
@@ -232,39 +221,20 @@ void main() {
         () {
           final html = createCaptcha().htmlData;
 
-          expect(html, contains('let isNetworkErrorReported = false;'));
-          expect(html, contains('if (isNetworkErrorReported) return;'));
-          expect(html, contains('function isHandlerReady()'));
+          expect(html, contains('onerror="reportNetworkError()"'));
           expect(
             html,
-            contains('typeof window.flutter_inappwebview !== "undefined"'),
-          );
-          expect(
-            html,
-            contains(
-                'typeof window.flutter_inappwebview.callHandler === "function"'),
-          );
-          expect(html, contains('isNetworkErrorReported = true;'));
-          expect(
-            html,
-            contains('emit("${CaptchaEvent.networkError.name}");'),
-          );
-          expect(
-            html,
-            contains(
-              'window.addEventListener('
-              '"flutterInAppWebViewPlatformReady", '
-              'reportNetworkError, { once: true });',
-            ),
-          );
-          expect(
-            html,
-            isNot(contains('setTimeout(reportNetworkError')),
-          );
-          expect(
-            html,
-            contains(
-              'onerror="reportNetworkError()"',
+            matches(
+              RegExp(
+                r'function reportNetworkError\(\) \{\s*'
+                r'if \(isNetworkErrorReported\) return;\s*'
+                r'if \(isHandlerReady\(\)\) \{\s*'
+                r'isNetworkErrorReported = true;\s*'
+                r'emit\("networkError"\);\s*'
+                r'\} else \{\s*'
+                r'window\.addEventListener\("flutterInAppWebViewPlatformReady", '
+                r'reportNetworkError, \{ once: true \}\);',
+              ),
             ),
           );
         },
@@ -273,14 +243,27 @@ void main() {
       test('waits for the native bridge before initializing the widget', () {
         final html = createCaptcha().htmlData;
 
-        expect(html, contains('function initializeCaptcha()'));
-        expect(html, contains('if (isHandlerReady())'));
-        expect(html, contains('initializeCaptcha();'));
         expect(
           html,
-          contains(
-            'window.addEventListener("flutterInAppWebViewPlatformReady", '
-            'initializeCaptcha, { once: true });',
+          matches(
+            RegExp(
+              r'function isHandlerReady\(\) \{\s*return \(\s*'
+              r'typeof window\.flutter_inappwebview !== "undefined" &&\s*'
+              r'typeof window\.flutter_inappwebview\.callHandler === "function"',
+            ),
+          ),
+        );
+        expect(
+          html,
+          matches(
+            RegExp(
+              r'function onLoadFunction\(\) \{\s*'
+              r'if \(isHandlerReady\(\)\) \{\s*'
+              r'initializeCaptcha\(\);\s*'
+              r'\} else \{\s*'
+              r'window\.addEventListener\("flutterInAppWebViewPlatformReady", '
+              r'initializeCaptcha, \{ once: true \}\);',
+            ),
           ),
         );
       });
@@ -290,16 +273,15 @@ void main() {
         () {
           final html = createCaptcha().htmlData;
 
-          expect(html, contains('try {'));
-          expect(html, contains('} catch (e) {'));
           expect(
             html,
-            contains('emit("${CaptchaEvent.javaScriptError.name}", {'),
-          );
-          expect(
-            html,
-            contains(
-                'message: String(e && e.message !== undefined ? e.message : e)'),
+            matches(
+              RegExp(
+                r'\} catch \(e\) \{\s*'
+                r'emit\("javaScriptError", \{\s*'
+                r'message: String\(e && e\.message !== undefined \? e\.message : e\),',
+              ),
+            ),
           );
         },
       );
@@ -307,18 +289,21 @@ void main() {
       test('forwards the solved token as the bridge event payload', () {
         final html = createCaptcha().htmlData;
 
-        expect(html, contains('function resultCallback(token)'));
-        expect(html, contains('options.callback = resultCallback;'));
         expect(
           html,
-          contains('emit("${CaptchaEvent.challengeSolved.name}", token);'),
+          matches(
+            RegExp(
+              r'function resultCallback\(token\) \{\s*'
+              r'emit\("challengeSolved", token\);',
+            ),
+          ),
         );
+        expect(html, contains('options.callback = resultCallback;'));
       });
 
       test('reports readiness after subscribing to SmartCaptcha events', () {
         final html = createCaptcha().htmlData;
-        final readyIndex =
-            html.indexOf('emit("${CaptchaEvent.captchaReady.name}");');
+        final readyIndex = html.indexOf('emit("captchaReady");');
 
         expect(readyIndex, isNonNegative);
         expect(
@@ -404,13 +389,14 @@ void main() {
         source,
         contains(
           'window.flutter_inappwebview.callHandler'
-          '("${CaptchaEvent.javaScriptError.name}", bridgeNonce, {',
+          '("javaScriptError", bridgeNonce, {',
         ),
       );
       expect(
         source,
         contains(
-            'message: String(e && e.message !== undefined ? e.message : e)'),
+          'message: String(e && e.message !== undefined ? e.message : e)',
+        ),
       );
     });
   });

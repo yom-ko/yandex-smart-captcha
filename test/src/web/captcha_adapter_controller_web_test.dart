@@ -182,8 +182,56 @@ void main() {
       expect(executeCalls, equals(1));
       expect(resetCalls, equals(1));
       expect(destroyCalls, equals(1));
+    },
+  );
+
+  testWidgets(
+    'ignores SmartCaptcha callbacks after dispose',
+    (tester) async {
+      final subscriptions = <String, JSFunction>{};
+      JSFunction? solvedCallback;
+      final smartCaptcha = _FakeSmartCaptcha._(JSObject());
+      smartCaptcha.render = ((String _, JSObject options) {
+        solvedCallback = _SmartCaptchaOptions._(options).callback;
+        return 1.toJS;
+      }).toJS;
+      smartCaptcha.subscribe =
+          ((JSNumber _, String event, JSFunction callback) {
+        subscriptions[event] = callback;
+      }).toJS;
+      smartCaptcha.destroy = (([JSNumber? _]) {}).toJS;
+      _setSmartCaptcha(smartCaptcha._);
+
+      final calls = <String>[];
+      final controller = CaptchaAdapterController(
+        config: const CaptchaConfig(clientKey: 'client-key'),
+        callbacks: CaptchaAdapterCallbacks(
+          onChallengeSolved: (_) => calls.add('challengeSolved'),
+          onChallengeShown: () => calls.add('challengeShown'),
+          onChallengeHidden: () => calls.add('challengeHidden'),
+          onTokenExpired: () => calls.add('tokenExpired'),
+          onNetworkError: () => calls.add('networkError'),
+          onJavaScriptError: (_) => calls.add('javaScriptError'),
+        ),
+      );
+      addTearDown(controller.dispose);
+      controller.attachContainer(_createContainer());
+      await tester.pump();
+      expect(controller.isReady.value, isTrue);
 
       controller.dispose();
+      solvedCallback!.callAsFunction(null, 'token'.toJS);
+      for (final event in [
+        'challenge-visible',
+        'challenge-hidden',
+        'token-expired',
+        'network-error',
+        'javascript-error',
+      ]) {
+        subscriptions[event]!.callAsFunction(null);
+      }
+
+      expect(calls, isEmpty);
     },
   );
 
@@ -402,9 +450,6 @@ void main() {
       expect(firstTargetId, startsWith('package-ysc-container-'));
       expect(secondTargetId, startsWith('package-ysc-container-'));
       expect(firstTargetId, isNot(equals(secondTargetId)));
-
-      firstController.dispose();
-      secondController.dispose();
     },
   );
 
@@ -478,7 +523,6 @@ void main() {
       expect(networkErrorCalls, equals(1));
       expect(controller.isReady.value, isFalse);
       expect(_spinnerStyleCount, isZero);
-      controller.dispose();
     },
   );
 
@@ -607,9 +651,8 @@ void main() {
       final container = document.createElement('div') as HTMLDivElement;
 
       controller.attachContainer(container);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
+      await _settleFrames(tester);
+      await tester.pump();
 
       expect(renderedWhileConnected, isEmpty);
       expect(controller.isReady.value, isFalse);
@@ -644,9 +687,8 @@ void main() {
       controller.attachContainer(
         document.createElement('div') as HTMLDivElement,
       );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
+      // Not _settleFrames: its own frame requests would be counted.
+      await tester.pump();
 
       expect(frameRequests, isZero);
       expect(controller.isReady.value, isFalse);
@@ -669,13 +711,10 @@ void main() {
       controller.attachContainer(
         document.createElement('div') as HTMLDivElement,
       );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
+      await tester.pump();
+
       controller.dispose();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
+      await tester.pump();
 
       expect(renderCalls, isZero);
       expect(destroyCalls, isZero);
@@ -966,7 +1005,11 @@ void _removeAttachedContainers() {
 }
 
 void _removeSmartCaptchaScript() {
-  document.querySelector(_captchaScriptSelector)?.remove();
+  var script = document.querySelector(_captchaScriptSelector);
+  while (script != null) {
+    script.remove();
+    script = document.querySelector(_captchaScriptSelector);
+  }
 }
 
 int get _spinnerStyleCount =>
