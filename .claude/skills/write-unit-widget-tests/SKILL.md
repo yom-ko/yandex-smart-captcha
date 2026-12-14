@@ -41,6 +41,8 @@ This mapping reflects the layout at the time of writing. Follow the actual proje
 
 Keep reusable WebView test infrastructure in `test/mocks/`, especially `in_app_webview_platform_fake.dart`.
 
+The fake WebView must preserve the real platform-view lifecycle: `onWebViewCreated` fires once when a WebView is mounted, and ordinary parent rebuilds keep that mounted WebView and its controller. A new fake controller should be created only when the WebView is actually recreated, such as when its adapter is re-keyed. Tests that depend on this fake should distinguish a plain rebuild from adapter recreation.
+
 ## Workflow
 
 1. Identify the production code affected by the change and its corresponding test file(s).
@@ -78,6 +80,10 @@ Do not weaken a test merely to match the current implementation when the intende
 Do not use a real in-app WebView or the remote SmartCaptcha service in unit or widget tests.
 
 Do not change event names or controller semantics merely to make a test pass.
+
+Make each assertion capable of detecting a regression in the behavior under test. Avoid checks that can pass for an unrelated reason (for example, locating the first `return;` in generated JavaScript when checking a specific guard), trivial framework/accessor checks, and vacuous assertions about absent optional UI. Prefer parsing generated values and comparing the resulting contract over duplicating the same check in multiple layers. For bridge expectations, use literal documented event IDs or serialized values rather than deriving expected values from the production enum or constant being tested.
+
+Use `addTearDown` for resources such as controllers so cleanup still happens when an assertion fails. Explicitly unmount a widget with `pumpWidget` only when widget removal or detachment is part of the behavior being tested; do not rely on end-of-test cleanup to exercise that behavior.
 
 ## Regression tests
 
@@ -133,6 +139,8 @@ For `challengeSolved`, cover:
 The native bridge maps the string `'null'` and a missing argument to `null`; web interop receives a nullable JavaScript string. Test the conversion supported by each platform rather than assuming both representations are identical.
 
 Register the fake WebView platform once per test file that exercises the platform layer. Do not replace the global platform instance inside individual tests unless the test explicitly requires it and restores the previous instance afterward.
+
+Invoke typed JavaScript fake callbacks with arguments matching their declared JavaScript signature. To test a nullable callback payload, pass an explicit JavaScript `null` when the callback accepts one; omitting a required positional argument does not model a nullable payload.
 
 ## Controller lifecycle
 
