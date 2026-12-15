@@ -24,19 +24,19 @@ This exclusion concerns the loading sequence only. It does not cover incorrect s
 - **Rationale:** The package delivers the token through `onChallengeSolved`; this is not an on-demand retrieval API.
 - **Re-evaluate if:** The package claims on-demand token retrieval while still not providing it. A claim that `onChallengeSolved` delivers a token does not meet this condition.
 
-## Native token sentinel normalization
+## Token normalization
 
-- **Excluded:** The native adapter treats the exact bridge argument string `"null"` as an absent token and invokes `onChallengeSolved(null)` instead of forwarding that string. An actually absent argument also produces `null`; the web adapter forwards JavaScript strings unchanged.
-- **Rationale:** The nullable callback provides an explicit no-token result, and normalizing this sentinel avoids presenting it to consumers as a usable verification token. This is defensive bridge handling, not a documented SmartCaptcha token rule: Yandex documents the callback value as a string but does not define whether `"null"` can occur as a token or as a bridge representation of absence.
-- **Re-evaluate if:** Yandex documents `"null"` as a valid verification token, explicitly requires forwarding that exact callback string unchanged, or the native adapter begins normalizing values beyond this exact sentinel.
+- **Excluded:** Both adapters report an empty `render` `callback` string as `null` in `onChallengeSolved`. The native adapter also reports the exact bridge argument string `"null"`, or an absent argument, as `null`. All other strings are forwarded unchanged.
+- **Rationale:** An empty string or the `"null"` bridge sentinel is not a usable verification token, and the nullable callback makes the absence explicit. Yandex's own advanced example treats a falsy callback value as no token (`if (token) … else …`). The public `onChallengeSolved` Dartdoc discloses the normalization. Yandex documents the callback value as a `string` but does not define when it can be empty.
+- **Re-evaluate if:** Yandex documents an empty string or `"null"` as a valid verification token or explicitly requires forwarding the callback value unchanged; either adapter normalizes any other value; or the `onChallengeSolved` Dartdoc no longer discloses that a missing or empty token is reported as `null`.
 
-## JavaScript error handling guidance
+Check independently that both adapters still pass a `callback` to `render` and forward non-empty tokens.
 
-- **Excluded:** The README and public API Dartdoc omit Yandex's guidance to notify users of a critical `javascript-error` and not mark the challenge completed. This omission alone is not a mismatch, a missing capability, or a material limitation.
-- **Rationale:** The package forwards the error notification; application UI and completion decisions belong to the consumer. Yandex's existing warning is already considered, and the omission does not establish compliance with that warning.
-- **Re-evaluate if:** Package documentation advises ignoring `javascript-error` or marking the challenge completed despite it, or claims automatic user notification that the package does not provide. Yandex's existing warning alone does not meet this condition.
+## Language fallback
 
-Check error forwarding and any error treated as successful validation independently; this exclusion covers only the documentation omission.
+- **Excluded:** The package omits `hl` when `CaptchaConfig.language` is `null`, and its docs state that `navigator.language` is used instead. The `CaptchaConfig.language` Dartdoc also states that non-Russian languages typically switch the challenge to English.
+- **Rationale:** Yandex documents `window.navigator.language` as the default only for the automatic method's `data-hl` attribute and does not document a default for `render`'s `hl` or how `hl` affects the challenge language. Both claims reflect observed behavior. Record them as source limitations.
+- **Re-evaluate if:** Yandex documents a different default for `render`'s `hl`, or states how `hl` affects the challenge language in a way that contradicts the package docs.
 
 ## Success event
 

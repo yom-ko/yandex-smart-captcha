@@ -36,7 +36,9 @@ Do not infer undocumented types, defaults, or behavior. Do not treat an item as 
 
 ## 2. Inspect the integration
 
-First determine which client-side capabilities the package claims to support. Read `README.md`, the public exports in `lib/yandex_smart_captcha.dart`, and the Dartdoc in `lib/src/yandex_smart_captcha.dart`. Use these claims to establish the audit scope; do not treat server-side capabilities as missing.
+First determine which client-side capabilities the package claims to support. Read `README.md`, the public exports in `lib/yandex_smart_captcha.dart`, and the Dartdoc in `lib/src/yandex_smart_captcha.dart`. Use these claims to establish the audit scope.
+
+Server-side token validation and CAPTCHA settings configured in the Yandex Cloud console or CLI (such as the host list and domain validation, challenge options, and appearance) are outside this audit. Do not report them as missing capabilities or unexplained prerequisites; only check that any package statements about them are accurate.
 
 Then review these files. Trace referenced code only as far as needed to understand the integration:
 
@@ -65,7 +67,7 @@ Check that:
 - Event names and callback signatures match the documentation.
 - Method names, arguments, and return types match the documentation.
 - `render` parameter names, values, and types match the documentation. For example, booleans must not be passed as strings.
-- Documented prerequisites are met by the package or, if the consuming app is responsible, explained in the package docs, subject to the known exclusions below. Public API Dartdoc and the README count as package documentation. This includes the data processing notice when the badge is hidden.
+- Client-side prerequisites documented on the contract pages are met by the package or, if the consuming app is responsible, explained in the package docs, subject to the known exclusions below. Public API Dartdoc and the README count as package documentation. This includes the data processing notice when the badge is hidden.
 - Native and web adapters provide the claimed behavior, accounting for documented platform differences. A documented difference does not by itself establish compliance with Yandex's contract.
 
 For Dart/JavaScript interop use [Dart's JS types documentation](https://dart.dev/interop/js-interop/js-types) to interpret the bridge. Consult [Flutter's WebAssembly guidance](https://docs.flutter.dev/platform-integration/web/wasm#js-interop-wasm) if needed for a specific compatibility question. Also:
@@ -94,7 +96,7 @@ Assign each remaining verifiable item one status:
 | Status | Meaning |
 | --- | --- |
 | `OK` | The integration matches the documented contract. |
-| `MISMATCH` | A URL, name, type, value, parameter, or behavior conflicts with the documented contract, or the package claims a documented capability that it does not implement. |
+| `MISMATCH` | A URL, name, type, value, parameter, or behavior conflicts with the documented contract; the package claims a documented capability that it does not implement; or a client-side prerequisite that the consuming app must meet is not explained in the package docs. |
 | `DEPRECATED` | A URL, name, type, value, parameter, or behavior used by the integration is explicitly marked as deprecated or outdated in the documentation. |
 | `MISSING` | A documented widget capability within the package's scope is neither implemented nor claimed. Informational only; alternative implementations of a supported capability do not count. |
 
