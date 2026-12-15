@@ -79,23 +79,23 @@ Flutter-level UI customization, callbacks, and an optional controller.
 
 > Ignored on web: `backgroundColor`, `loadingIndicator`, `onNavigationRequest`, `baseUrl`.
 
-| Parameter              | Required | Default | Description                                                                                             |
-| :--------------------- | :------: | :------ | :------------------------------------------------------------------------------------------------------ |
-| `config`               |    ✔     |         | The configuration for this SmartCaptcha instance.                                                       |
-| `onChallengeSolved`    |    ✔     |         | Called when the user successfully solves a challenge.                                                   |
-| `backgroundColor`*     |          | `null`  | The background color of the SmartCaptcha container.                                                     |
-| `loadingIndicator`*    |          | `null`  | A custom widget displayed while SmartCaptcha is initializing.                                           |
-| `onCaptchaReady`       |          | `null`  | Called when SmartCaptcha is fully loaded and initialized.                                               |
-| `onChallengeShown`     |          | `null`  | Called when the challenge popup becomes visible.                                                        |
-| `onChallengeHidden`    |          | `null`  | Called when the challenge popup is hidden or dismissed.                                                 |
-| `onTokenExpired`       |          | `null`  | Called when the validation token expires after the challenge is successfully solved.                    |
-| `onNetworkError`       |          | `null`  | Called when a network error occurs while loading or executing the SmartCaptcha script.                  |
-| `onJavaScriptError`    |          | `null`  | Called when a JavaScript error occurs while loading or executing the SmartCaptcha script.               |
-| `onNavigationRequest`* |          | `null`  | Intercepts main-frame navigations inside the WebView. Default `null` value blocks all such navigations. |
-| `controller`           |          | `null`  | A controller for programmatically interacting with the SmartCaptcha instance.                           |
-| `baseUrl`*             |          | `null`  | An absolute HTTP(S) URL used for domain validation and resolving origin policy issues.                  |
+| Parameter              | Required | Default | Description                                                                               |
+| :--------------------- | :------: | :------ | :---------------------------------------------------------------------------------------- |
+| `config`               |    ✔     |         | The configuration for this SmartCaptcha instance.                                         |
+| `onChallengeSolved`    |    ✔     |         | Called when the user successfully solves a challenge.                                     |
+| `backgroundColor`*     |          | `null`  | The background color of the SmartCaptcha container.                                       |
+| `loadingIndicator`*    |          | `null`  | A custom widget displayed while SmartCaptcha is initializing.                             |
+| `onCaptchaReady`       |          | `null`  | Called when SmartCaptcha is fully loaded and initialized.                                 |
+| `onChallengeShown`     |          | `null`  | Called when the challenge popup becomes visible.                                          |
+| `onChallengeHidden`    |          | `null`  | Called when the challenge popup is hidden or dismissed.                                   |
+| `onTokenExpired`       |          | `null`  | Called when the validation token expires after the challenge is successfully solved.      |
+| `onNetworkError`       |          | `null`  | Called when a network error occurs while loading or executing the SmartCaptcha script.    |
+| `onJavaScriptError`    |          | `null`  | Called when a JavaScript error occurs while loading or executing the SmartCaptcha script. |
+| `onNavigationRequest`* |          | `null`  | Intercepts main-frame navigations inside the WebView. Omit the callback to block them.    |
+| `controller`           |          | `null`  | A controller for programmatically interacting with the SmartCaptcha instance.             |
+| `baseUrl`*             |          | `null`  | An absolute HTTP(S) URL used for domain validation and resolving origin policy issues.    |
 
-To open links such as Privacy Notice without replacing the captcha on Android and iOS, launch them externally from `onNavigationRequest` and return `false` to cancel WebView navigation. See the [example](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart) for guidance.
+To let users open links such as Privacy Notice without replacing the captcha on Android and iOS, launch them externally from the `onNavigationRequest` callback and return `false` to cancel WebView navigation. See the [example app](https://github.com/yom-ko/yandex-smart-captcha/blob/main/example/lib/main.dart) for guidance.
 
 ### CaptchaController properties and methods
 

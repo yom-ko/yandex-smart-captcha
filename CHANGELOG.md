@@ -1,9 +1,21 @@
 <!-- markdownlint-disable MD041 MD022 MD032 -->
+## 11.0.0
+- **BREAKING CHANGES:**
+  - Rename `DPNBadgePosition` to `DpnBadgePosition`. The enum values are unchanged.
+  - `onJavaScriptError` receives a `CaptchaJavaScriptError` with a message and source location when available. Add an argument to existing callbacks, even if they ignore the details.
+  - `onNavigationRequest` receives a `Uri` instead of a `String`. Remove manual parsing or call `url.toString()` if you need a string. WebViews block unparseable URLs without invoking the callback.
+  - `CaptchaConfig` now asserts viewport scale bounds at construction on all platforms, including web. Keep both scales between `0.1` and `10.0`, with the `maximumScale` value at least `initialScale`.
+  - `CaptchaConfig.language` is nullable and defaults to `null`, so SmartCaptcha uses `window.navigator.language` instead of always defaulting to Russian. Set `language: CaptchaLanguage.ru` to keep the previous default.
+- Report empty challenge tokens as `null` in the `onChallengeSolved` callback on all supported platforms.
+- Add `CaptchaConfig.copyWith()` and redact the client key from configuration diagnostics.
+- Update the example to clear solved state and offer a retry after a JavaScript error.
+- Improve and expand test coverage and documentation.
+
 ## 10.0.0
 - **POTENTIALLY BREAKING CHANGES:**
+  - Web: invisible SmartCaptcha no longer reserves space and starts loading once the widget mounts, even off-screen.
   - Native: main-frame navigation away from SmartCaptcha is now blocked by default. To open a link externally without replacing SmartCaptcha, launch it from `onNavigationRequest` and return `false`. Return `true` only to allow the link to replace the current page in the WebView (this resets `CaptchaController.isReady`).
-  - Web: invisible SmartCaptcha no longer reserves space and starts loading as soon as the widget mounts, even off-screen.
-  - Empty or whitespace-only `clientKey` values and invalid native `baseUrl` values now throw `ArgumentError` in all builds. Mount the widget with a non-blank client key and omit `baseUrl` or provide an absolute HTTP(S) URL with a host.
+  - Empty or whitespace-only `clientKey` values and invalid native `baseUrl` values now throw `ArgumentError` in all builds. Mount the widget with a non-blank client key and either omit `baseUrl` or provide an absolute HTTP(S) URL with a host.
 - Add `CaptchaController.reload()` to restart SmartCaptcha after a network or JavaScript error, or after calling `destroy()`.
 - Native: Recreate the WebView when its content process exits and invoke `onCaptchaReady` again once SmartCaptcha is ready. Validate bridge events against the current instance.
 - Web: Wait for the visible widget's container to connect to the document without polling each animation frame.
