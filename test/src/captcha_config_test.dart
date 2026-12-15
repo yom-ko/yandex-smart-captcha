@@ -143,7 +143,7 @@ void main() {
       expect(config.copyWith(clearLanguage: true).language, isNull);
     });
 
-    test('describes all configuration values in toString', () {
+    test('describes configuration without exposing the client key', () {
       const config = CaptchaConfig(
         clientKey: 'client-key',
         language: CaptchaLanguage.en,
@@ -159,7 +159,8 @@ void main() {
 
       final description = config.toString();
       expect(description, startsWith('CaptchaConfig('));
-      expect(description, contains('clientKey: ${config.clientKey}'));
+      expect(description, contains('clientKey: <redacted>'));
+      expect(description, isNot(contains(config.clientKey)));
       expect(description, contains('language: ${config.language}'));
       expect(
         description,

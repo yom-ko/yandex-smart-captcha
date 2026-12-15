@@ -73,15 +73,25 @@ class _HomePageState extends State<HomePage> {
 
   void _onNetworkError() {
     debugPrint('called: onNetworkError');
+    _isSolved.value = false;
+    _showCaptchaError('Could not load SmartCaptcha.');
+  }
+
+  void _onJavaScriptError(CaptchaJavaScriptError _) {
+    debugPrint('called: onJavaScriptError');
+    _isSolved.value = false;
+    _showCaptchaError('SmartCaptcha could not continue.');
+  }
+
+  void _showCaptchaError(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('Could not load SmartCaptcha.'),
+          content: Text(message),
           action: SnackBarAction(
             label: 'Retry',
             onPressed: () {
-              _isSolved.value = false;
               _controller.reload();
             },
           ),
@@ -157,9 +167,7 @@ class _HomePageState extends State<HomePage> {
                   _isSolved.value = false;
                 },
                 onNetworkError: _onNetworkError,
-                onJavaScriptError: (error) {
-                  debugPrint('called: onJavaScriptError');
-                },
+                onJavaScriptError: _onJavaScriptError,
               ),
             ),
             Padding(

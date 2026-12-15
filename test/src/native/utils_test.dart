@@ -100,23 +100,4 @@ void main() {
       expect(removeTrailingSlash(''), isEmpty);
     });
   });
-
-  group('errorPosition', () {
-    test('converts integral numbers to integers', () {
-      expect(errorPosition(42), equals(42));
-      expect(errorPosition(42.0), equals(42));
-    });
-
-    test('ignores values that are not integral numbers', () {
-      for (final value in [
-        null,
-        '42',
-        1.5,
-        double.nan,
-        double.infinity,
-      ]) {
-        expect(errorPosition(value), isNull, reason: '$value');
-      }
-    });
-  });
 }

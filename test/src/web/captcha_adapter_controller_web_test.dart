@@ -160,7 +160,19 @@ void main() {
       expect(javaScriptErrors.single.message, equals('failed'));
       expect(javaScriptErrors.single.column, equals(7));
       expect(javaScriptErrors.single.line, equals(42));
+
+      subscriptions['javascript-error']!.callAsFunction(
+        null,
+        {'filename': 42, 'message': 'partial error', 'col': 1.5}.jsify(),
+      );
+      expect(javaScriptErrors, hasLength(2));
+      expect(javaScriptErrors.last.filename, isNull);
+      expect(javaScriptErrors.last.message, equals('partial error'));
+      expect(javaScriptErrors.last.column, isNull);
+      expect(javaScriptErrors.last.line, isNull);
+
       subscriptions['javascript-error']!.callAsFunction(null);
+      expect(javaScriptErrors, hasLength(3));
       expect(javaScriptErrors.last.message, isNull);
       expect(javaScriptErrors.last.filename, isNull);
       expect(javaScriptErrors.last.column, isNull);

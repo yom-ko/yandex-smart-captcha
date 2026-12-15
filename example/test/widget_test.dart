@@ -144,6 +144,31 @@ void main() {
     );
   });
 
+  testWidgets(
+    'clears solved state and offers a retry after a JavaScript error',
+    (tester) async {
+      await tester.pumpWidget(const App());
+      final webView = tester.widget<InAppWebView>(find.byType(InAppWebView));
+      final controller =
+          (webView.platform as PlatformInAppWebViewWidgetFake).controller
+            ..emit('captchaReady')
+            ..emit('challengeSolved', ['token']);
+      await tester.pump();
+
+      final reset = find.widgetWithText(ElevatedButton, 'Reset');
+      expect(tester.widget<ElevatedButton>(reset).onPressed, isNotNull);
+
+      controller.emit('javaScriptError', [
+        {'message': 'Script failed'},
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<ElevatedButton>(reset).onPressed, isNull);
+      expect(find.text('SmartCaptcha could not continue.'), findsOneWidget);
+      expect(find.widgetWithText(SnackBarAction, 'Retry'), findsOneWidget);
+    },
+  );
+
   testWidgets('buttons wrap without overflowing on a narrow screen', (
     tester,
   ) async {

@@ -64,12 +64,14 @@ final class CaptchaConfig {
   ///
   /// Sets the `initial-scale` attribute of the viewport meta tag.
   /// Must be between `0.1` and `10.0`.
-  /// Ignored on the web, where the browser document controls viewport behavior.
+  ///
+  /// Ignored on the web, but validated by assertions on all platforms.
   final double initialScale;
 
   /// Whether the user can scale the WebView content with gestures.
   ///
   /// Sets the `user-scalable` attribute of the viewport meta tag.
+  ///
   /// Ignored on the web, where the browser document controls viewport behavior.
   final bool allowUserScaling;
 
@@ -77,7 +79,8 @@ final class CaptchaConfig {
   ///
   /// Sets the `maximum-scale` attribute of the viewport meta tag.
   /// Must be between [initialScale] and `10.0`.
-  /// Ignored on the web, where the browser document controls viewport behavior.
+  ///
+  /// Ignored on the web, but validated by assertions on all platforms.
   final double maximumScale;
 
   /// Creates SmartCaptcha configuration.
@@ -166,7 +169,7 @@ final class CaptchaConfig {
 
   @override
   String toString() => 'CaptchaConfig('
-      'clientKey: $clientKey, '
+      'clientKey: <redacted>, '
       'language: $language, '
       'alwaysShowChallenge: $alwaysShowChallenge, '
       'useInvisibleMode: $useInvisibleMode, '

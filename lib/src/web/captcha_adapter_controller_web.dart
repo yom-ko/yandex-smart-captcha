@@ -154,7 +154,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
         captcha.subscribe(
           _widgetId!,
           event.id,
-          (([JSObject? payload]) => _handleEvent(event, payload)).toJS,
+          (([JSAny? payload]) => _handleEvent(event, payload)).toJS,
         );
       }
     } catch (error) {
@@ -175,7 +175,7 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
     callbacks.onChallengeSolved(value?.isEmpty == true ? null : value);
   }
 
-  void _handleEvent(CaptchaEvent event, [JSObject? payload]) {
+  void _handleEvent(CaptchaEvent event, JSAny? payload) {
     if (_isDisposed) return;
 
     switch (event) {
@@ -192,15 +192,8 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
       case CaptchaEvent.networkError:
         callbacks.onNetworkError?.call();
       case CaptchaEvent.javaScriptError:
-        final details =
-            payload == null ? null : SmartCaptchaJavaScriptError(payload);
         callbacks.onJavaScriptError?.call(
-          CaptchaJavaScriptError(
-            filename: details?.filename,
-            message: details?.message,
-            column: details?.col,
-            line: details?.line,
-          ),
+          SmartCaptchaJavaScriptError.decode(payload),
         );
     }
   }

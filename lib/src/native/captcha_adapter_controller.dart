@@ -102,17 +102,11 @@ final class CaptchaAdapterController implements CaptchaPlatformController {
         final payload = args.firstOrNull;
         final details = payload is Map ? payload : const {};
         callbacks.onJavaScriptError?.call(
-          CaptchaJavaScriptError(
-            filename: switch (details['filename']) {
-              String value => value,
-              _ => null,
-            },
-            message: switch (details['message']) {
-              String value => value,
-              _ => null,
-            },
-            column: errorPosition(details['col']),
-            line: errorPosition(details['line']),
+          decodeJavaScriptErrorDetails(
+            filename: details['filename'],
+            message: details['message'],
+            column: details['col'],
+            line: details['line'],
           ),
         );
     }
