@@ -20,17 +20,18 @@ class HelperTests(unittest.TestCase):
             target.write_text(source.read_text())
             command = ['python3', '-B', str(SCRIPTS / 'patch_example.py')]
             result = subprocess.run(
-                command + ['apply', str(target)], text=True, capture_output=True, check=True,
+                command + ['apply', str(target)], text=True, capture_output=True,
             )
+            self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), 'ok')
             patched = target.read_text()
-            self.assertIn("debugPrint('called: onNavigationRequest: ${uri.host}');", patched)
+            self.assertIn("debugPrint('called: onNavigationRequest: ${url.host}');", patched)
             self.assertLess(patched.index('if (e2eBlockNavigation) return false;'),
-                            patched.index('unawaited(_openExternalLink(uri));'))
+                            patched.index('unawaited(_openExternalLink(url));'))
             self.assertIn('return false;\n  }\n\n  Future<void> _openExternalLink', patched)
             self.assertIn("_controller.reload();\n                        debugPrint('called: reload done');", patched)
             self.assertIn('offstage: e2eOffstage', patched)
-            self.assertNotIn("debugPrint('called: onNavigationRequest: $uri');", patched)
+            self.assertNotIn("debugPrint('called: onNavigationRequest: $url');", patched)
             for name, value in (('invisible', 'true'), ('offstage', 'true'), ('block_nav', 'true')):
                 subprocess.run(command + ['set', str(target), name, value], check=True,
                                text=True, capture_output=True)
@@ -40,13 +41,16 @@ class HelperTests(unittest.TestCase):
         source = (SKILL.parents[2] / 'example' / 'lib' / 'main.dart').read_text()
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / 'main.dart'
-            source = source.replace('  bool _onNavigationRequest(Uri uri) {', '')
+            anchor = '  bool _onNavigationRequest(Uri url) {'
+            self.assertIn(anchor, source)
+            source = source.replace(anchor, '')
             target.write_text(source)
             result = subprocess.run(
                 ['python3', '-B', str(SCRIPTS / 'patch_example.py'), 'apply', str(target)],
                 text=True, capture_output=True,
             )
-            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f'expected one match, found 0: {anchor.strip()!r}', result.stderr)
             self.assertEqual(target.read_text(), source)
 
     def test_snapshot_excludes_ignored_env_and_untracked_sensitive_subtree(self):

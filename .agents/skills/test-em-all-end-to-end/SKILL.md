@@ -205,7 +205,7 @@ cd "<tmp>/snapshot/example" && flutter analyze --no-pub
 
 The patch command must print `ok`; on an error it changes nothing. Require the patched example to analyze cleanly before live-key launches. If patching fails, report a harness problem rather than replacing the example's navigation with obsolete behavior. Validate any explicitly authorized harness repair with the helper tests before continuing. Report its edits, all marked `E2E-TEMP`:
 
-- `onNavigationRequest` logs only the host and otherwise preserves the example's external HTTP(S) launch and `return false`. `block_nav` returns early, suppressing the external launch as well as WebView navigation. The patch requires the example's own `onChallengeSolved` log, which prints only `token non-null: true|false`.
+- `onNavigationRequest(Uri url)` logs only `url.host` and otherwise preserves the example's non-empty-host and HTTP(S) checks, external launch, and `return false`. `block_nav` returns early, suppressing the external launch as well as WebView navigation. The patch requires the example's own `onChallengeSolved` log, which prints only `token non-null: true|false`.
 - `main()` logs the [Wasm evidence](#wasm-evidence) and `Mode: visible|invisible, offstage: true|false`, and mirrors allowlisted lines into an on-screen `E2E: …` event history above the buttons.
 - An always-enabled `Probe` button calls `execute`, `reset`, and `destroy`, then logs `called: probe done`. Use it for calls before readiness and after destruction.
 - An always-enabled `Reload` button clears the example's solved state, calls `CaptchaController.reload()`, and logs `called: reload done`. It is distinct from browser reload and Flutter hot restart.
