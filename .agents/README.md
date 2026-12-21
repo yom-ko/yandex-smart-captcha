@@ -18,7 +18,7 @@ The files and directories under **Generated outputs** are "managed targets" that
 
 ## Generation
 
-Generation is all-or-nothing: all outputs are built in a temporary directory first, and the repository is not modified until the complete build succeeds. Installation uses a two-phase swap – every target is copied next to its destination first, then swapped in with a rename – and is rolled back if a swap fails.
+Generation is all-or-nothing: all outputs are built in a temporary directory first, and the repository is not modified until the complete build succeeds. Installation uses a two-phase swap – every target is copied next to its destination first, then swapped in with a rename – and is rolled back if a swap fails or the run is interrupted.
 
 Source requirements:
 
@@ -27,7 +27,7 @@ Source requirements:
 * Rule and skill names may contain only lowercase ASCII letters, digits, `.`, `_` and `-`. They must start with a letter or digit and must not end with `.`.
 * Symlinks anywhere under `.agents/` are rejected, so source resolution cannot escape the repository.
 * `.agents/` and the parent directories of generated targets (e.g., `.claude/`) must be real directories, not symlinks.
-* Hidden (dot-prefixed) top-level entries in `rules/` and `skills/` are ignored, and `.DS_Store` files are never copied.
+* Hidden (dot-prefixed) top-level entries in `rules/` and `skills/` are ignored, and `.DS_Store` files and empty directories are never copied.
 
 ## Enabling the hook
 
@@ -49,30 +49,38 @@ Staged changes in the generator, .agents/, skills_lint.yaml, or managed targets?
 ├─ no → skip regeneration, continue commit as usual
 └─ yes
     ↓
-    Unstaged changes or untracked source/config files?
+    Pathspec commit (git commit <path>)?
     ├─ yes → abort commit
     └─ no
         ↓
-        Ignored untracked files in .agents/ other than .DS_Store?
+        Unstaged changes or untracked source/config files?
         ├─ yes → abort commit
         └─ no
             ↓
-            Validate .agents/skills/ with skills_lint
-            ├─ fail → abort commit
-            └─ success
+            Ignored untracked files in .agents/ other than .DS_Store?
+            ├─ yes → abort commit
+            └─ no
                 ↓
-                Regenerate outputs
+                Validate .agents/skills/ with skills_lint
                 ├─ fail → abort commit
                 └─ success
                     ↓
-                    Stage managed targets, including deletions
-                    ↓
-                    Commit
+                    Regenerate outputs
+                    ├─ fail → abort commit
+                    └─ success
+                        ↓
+                        Stage managed targets, including deletions
+                        ↓
+                        Nothing left to commit?
+                        ├─ yes → abort commit
+                        └─ no
+                            ↓
+                            commit changes
 ```
 
-When `.agents/`, the generator script, `skills_lint.yaml`, or any generated target is staged, the hook validates skills, regenerates outputs, and stages all managed targets, including deletions. It refuses to run if these inputs have unstaged changes or untracked files, or if there are ignored untracked files in `.agents/` other than `.DS_Store`. The commit is aborted if skill validation or generation fails.
+When `.agents/`, the generator script, `skills_lint.yaml`, or any generated target is staged, the hook validates skills, regenerates outputs, and stages all managed targets, including deletions. It refuses to run if these inputs have unstaged changes or untracked files, or if there are ignored untracked files in `.agents/` other than `.DS_Store`. The commit is aborted if skill validation or generation fails, or if regeneration reverts every staged change (for example, when only generated files were edited by hand).
 
-> **Note:** Avoid pathspec commits such as `git commit <path>`. The hook may regenerate and stage managed targets, but those files are not included unless they match the commit's pathspec. Use a regular `git commit` so that source changes and generated outputs are committed together.
+> **Note:** Pathspec commits such as `git commit <path>` are rejected when they involve agent context: git commits them from a temporary index, so the regenerated outputs would never reach the regular index. Stage your changes and use a regular `git commit` so that source changes and generated outputs are committed together.
 
 Hooks can be bypassed with `--no-verify`, so also run `--check` in a CI pipeline as a safety net.
 

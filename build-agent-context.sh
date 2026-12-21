@@ -17,6 +17,7 @@
 # - Reject any symlinks under .agents/.
 # - Add the "do not edit" header only to hub files.
 # - Copy rules as-is and preserve skill contents and executable bits.
+# - Drop .DS_Store files and empty directories, which git cannot track.
 # - Stay compatible with Bash 3.2 (the macOS system Bash).
 
 set -Eeuo pipefail
@@ -87,6 +88,8 @@ on_error() {
   log_error "Failed at line $2: $3 (exit $1)"
 }
 trap 'on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
+# Bash 5 skips the EXIT trap when killed by SIGPIPE (e.g., output piped to head).
+trap 'exit 141' PIPE
 trap cleanup EXIT
 
 rel() { printf '%s' "${1#"$ROOT_DIR"/}"; }
@@ -216,6 +219,7 @@ build_skills() {
       mkdir -p "$dest_dir"
       cp -Rp "${skill_dir}/." "$dest_dir"
       find "$dest_dir" -name "$JUNK_NAME" -type f -delete
+      find "$dest_dir" -mindepth 1 -type d -empty -delete
 
       while IFS= read -r file; do
         log_ok "$(built_rel "$file")"
@@ -225,7 +229,7 @@ build_skills() {
 }
 
 executable_files() {
-  (cd "$1" && find . -type f -perm -u+x | LC_ALL=C sort)
+  (cd "$(dirname "$1")" && find "$(basename "$1")" -type f -perm -u+x | LC_ALL=C sort)
 }
 
 target_up_to_date() {
@@ -239,7 +243,8 @@ target_up_to_date() {
       [[ "$(executable_files "$built")" == "$(executable_files "$current")" ]]
   else
     [[ -f "$current" && ! -L "$current" ]] &&
-      cmp -s "$built" "$current"
+      cmp -s "$built" "$current" &&
+      [[ "$(executable_files "$built")" == "$(executable_files "$current")" ]]
   fi
 }
 
@@ -384,6 +389,7 @@ main() {
 
   BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/build-agent-context.XXXXXX")"
 
+  local requested_quiet="$QUIET"
   [[ "$MODE" != "check" ]] || QUIET=true
 
   build_project
@@ -391,6 +397,7 @@ main() {
   build_skills
 
   if [[ "$MODE" == "check" ]]; then
+    QUIET="$requested_quiet"
     check_outputs
     return
   fi

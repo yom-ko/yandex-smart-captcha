@@ -6,6 +6,7 @@
 #
 # - Use the staged generator version to determine the managed target set.
 # - Skip commits that do not touch agent-context sources, lint config, or generated targets.
+# - Reject pathspec commits, which cannot include regenerated outputs consistently.
 # - Require all agent context source changes to be staged before regeneration.
 # - Reject ignored files under .agents/ that could affect generated outputs;
 #   allow only .DS_Store.
@@ -13,6 +14,7 @@
 #   Install with dart install skills_lint and ensure it is on PATH.
 # - Rebuild generated files from the clean source state, then stage the results.
 # - Stage deletions along with any created or modified generated files.
+# - Abort if regeneration leaves nothing to commit (e.g., only generated files were hand-edited).
 # - Keep temporary files isolated and always clean them up.
 
 set -euo pipefail
@@ -61,6 +63,10 @@ if ! has_diff --cached -- "${inputs[@]}" &&
   exit 0
 fi
 
+index_file="${GIT_INDEX_FILE:-}"
+[[ "${index_file##*/}" != next-index-*.lock ]] ||
+  die "pathspec commits (git commit <path>) cannot keep agent context in sync. Stage your changes and run 'git commit' without paths."
+
 untracked="$(git ls-files --others --exclude-standard -- "${inputs[@]}")" ||
   die "could not list untracked source files."
 
@@ -108,5 +114,8 @@ done
 ((${#paths[@]})) || die "no managed targets to stage."
 
 git add -A -- "${paths[@]}"
+
+has_diff --cached ||
+  die "regeneration reverted all staged changes, so there is nothing left to commit."
 
 echo "AI agent context files rebuilt and staged."
