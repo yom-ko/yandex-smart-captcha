@@ -105,3 +105,6 @@ applyTo: "lib/src/**/*.dart,test/src/**/*.dart"
 alwaysApply: false
 ---
 ```
+
+
+<!-- CI test: agent docs only. -->
