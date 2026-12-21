@@ -1,0 +1,23 @@
+# TEMPORARY: verifies publish.yml's wiring without publishing. Do not merge.
+name: Publish probe
+
+on:
+  push:
+    branches: [ci/workflow-cleanup]
+
+permissions: {}
+
+jobs:
+  main:
+    uses: $/.github/workflows/main.yml
+    permissions:
+      contents: read
+      id-token: write
+
+  publish:
+    needs: main
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+    permissions:
+      id-token: write
+    with:
+      test-run: true
