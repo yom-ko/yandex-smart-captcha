@@ -84,7 +84,13 @@ While working in lanes:
 2. Read `pubspec.yaml`, `example/pubspec.yaml`, and every workflow in `.github/workflows/`.
 3. Inspect SDK constraints, `dependency_overrides`, and any `pubspec_overrides.yaml`.
 4. Separate the published package from tooling and the example app. Only the package's code, metadata, SDK constraints, runtime dependencies, and published generated files affect consumers. Tooling- and example-only requirements do not by themselves justify raising the package floor.
-5. Find the latest `Main` run on `main` with `gh run list --workflow main.yml --branch main --limit 1`. CI logs do not print `flutter --version`, and the full log is very large, so extract the exact Flutter version of the `test-latest` and `test-minimum` jobs from the `subosito/flutter-action` cache keys:
+5. Find the latest `Main` run on `main` whose test jobs ran; Markdown-only changes skip them:
+
+   ```bash
+   for id in $(gh run list --workflow main.yml --branch main --limit 20 --json databaseId --jq '.[].databaseId'); do gh run view "$id" --json jobs --jq '.jobs[] | select(.name == "test-latest" and .conclusion == "success") | .name' | grep -q . && { echo "$id"; break; }; done
+   ```
+
+   CI logs do not print `flutter --version`, and the full log is very large, so extract the exact Flutter version of the `test-latest` and `test-minimum` jobs from the `subosito/flutter-action` cache keys:
 
    ```bash
    gh run view <id> --log | grep -oE '^test-(latest|minimum)[[:space:]].*key: flutter-[a-z]+-stable-[0-9.]+-' | sed -E 's/^(test-[a-z]+)[[:space:]].*-stable-([0-9.]+)-$/\1 \2/' | sort -u
@@ -176,7 +182,7 @@ flutter test --no-pub -r failures-only --platform chrome
 flutter test --no-pub -r failures-only --platform chrome --wasm
 ```
 
-This mirrors CI: normal analysis strictness, package validation before tests, and both JS and Wasm browser runs.
+This mirrors CI: normal analysis strictness, package validation, and both JS and Wasm browser runs.
 
 Classify every failure before deciding whether to BUMP: package incompatibility, dependency resolution, tooling/example, latest-SDK-only, or infrastructure. A latest-SDK-only failure does not justify raising the minimum.
 
@@ -190,7 +196,7 @@ If the Dart lower bound becomes 3.7 or later, files at the package's default lan
 
 Confirm that CI:
 
-- tests the exact minimum Flutter version and the latest stable on pull requests and pushes to `main`;
+- tests the exact minimum Flutter version and the latest stable on pull requests and pushes to `main` (Markdown-only changes skip tests by design);
 - keeps the `minimum` matrix `flutter-version` equal to `environment.flutter` in `pubspec.yaml`;
 - gates publishing on successful completion of the required checks.
 

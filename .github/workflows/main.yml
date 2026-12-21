@@ -20,10 +20,40 @@ jobs:
   agent-context:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+      package: ${{ steps.changes.outputs.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # The PR merge commit's first parent is the base branch.
+      - name: Detect Markdown-only changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+        # Markdown-only changes skip builds and tests; published Markdown still
+        # runs the package job. Tags (publish.yml) and schedules run everything.
+        run: |
+          case "$EVENT:$REF" in
+            pull_request:*) base=HEAD^1 ;;
+            push:refs/heads/main) base=$BEFORE
+              git fetch --quiet --depth=1 origin "$base" || base= ;;
+            *) base= ;;
+          esac
+          full=true package=true
+          if [[ -n "$base" ]] && files="$(git diff --name-only --no-renames "$base" HEAD)"; then
+            read -r full package < <(awk '
+              !/\.md$/ { code = 1 }
+              /\.md$/ && !/^(\.agents|\.claude|\.cursor|\.github)\/|^AGENTS\.md$/ { published = 1 }
+              END { print (code ? "true" : "false"), (code || published ? "true" : "false") }
+            ' <<<"$files")
+          fi
+          echo "Full CI: $full, package check: $package"
+          echo "full=$full" >>"$GITHUB_OUTPUT"
+          echo "package=$package" >>"$GITHUB_OUTPUT"
       - name: Check generated agent context
         run: ./build-agent-context.sh --check
       - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
@@ -36,6 +66,7 @@ jobs:
     # Job names are parsed by the audit-sdk-constraints skill.
     name: test-${{ matrix.sdk }}
     needs: agent-context
+    if: needs.agent-context.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -95,6 +126,7 @@ jobs:
 
   package:
     needs: agent-context
+    if: needs.agent-context.outputs.package == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -108,7 +140,6 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
       - name: Validate package for publishing
-        # Unlike --to-archive below, --dry-run also fails on warnings.
         run: flutter pub publish --dry-run
       - name: Verify published example
         run: |
@@ -145,6 +176,7 @@ jobs:
 
   example:
     needs: agent-context
+    if: needs.agent-context.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -168,6 +200,7 @@ jobs:
 
   example-ios:
     needs: agent-context
+    if: needs.agent-context.outputs.full == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
