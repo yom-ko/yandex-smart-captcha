@@ -17,22 +17,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
-  lint-skills:
-    uses: ./.github/workflows/lint-skills.yml
-
-  check-agent-context:
+  agent-context:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Check generated agent context
         run: ./build-agent-context.sh --check
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+      - name: Install skills_lint
+        run: dart install skills_lint
+      - name: Lint agent skills
+        run: skills_lint
 
   test:
+    # Job names are parsed by the audit-sdk-constraints skill.
     name: test-${{ matrix.sdk }}
-    needs: [lint-skills, check-agent-context]
+    needs: agent-context
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -47,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ matrix.flutter-version }}
@@ -69,43 +72,6 @@ jobs:
         if: matrix.sdk == 'minimum'
         # Compatibility check only: lint infos are enforced on latest.
         run: flutter analyze --no-pub --no-fatal-infos lib test
-      - name: Validate package for publishing
-        if: matrix.sdk == 'latest'
-        run: flutter pub publish --dry-run
-      - name: Verify published example
-        if: matrix.sdk == 'latest'
-        run: |
-          archive="$RUNNER_TEMP/package.tar.gz"
-          package_dir="$RUNNER_TEMP/published-package"
-          # Create the publication archive without uploading it.
-          flutter pub publish --to-archive="$archive"
-          if tar -tzf "$archive" \
-              | grep -E '(^|/)\.env($|\.)|\.(jks|keystore)$' \
-              | grep -vFx 'example/.env.example'; then
-            echo "::error::Unexpected environment or signing-key file in the package"
-            exit 1
-          fi
-          # Tests and example platform folders are maintainer-only.
-          if tar -tzf "$archive" \
-              | grep -E '^(test|integration_test|example/(test|integration_test|android|ios|web))/'; then
-            echo "::error::Unexpected test or example platform file in the package"
-            exit 1
-          fi
-          if ! tar -tzf "$archive" | grep -Fxq 'example/pubspec.lock'; then
-            echo "::error::Example dependency lockfile is missing from the package"
-            exit 1
-          fi
-          mkdir -p "$package_dir"
-          tar -xzf "$archive" -C "$package_dir"
-      - name: Build published Android example
-        if: matrix.sdk == 'latest'
-        working-directory: ${{ runner.temp }}/published-package/example
-        # Follow the setup steps in example/README.md.
-        run: |
-          flutter create --empty --platforms=android,ios,web .
-          echo 'android.r8.proguardAndroidTxt.disallowed=false' >> android/gradle.properties
-          flutter analyze
-          flutter build apk --debug --dart-define-from-file=.env.example
       - name: Run unit and native widget tests
         run: flutter test --no-pub --coverage
       - name: Run browser adapter tests
@@ -114,9 +80,11 @@ jobs:
         if: matrix.sdk == 'latest'
         run: flutter test --no-pub --platform chrome --wasm
       - name: Upload coverage report
+        # Keep in sync with the coverage job condition.
         if: >-
           matrix.sdk == 'latest' &&
-          (github.event_name == 'pull_request' ||
+          ((github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.fork == false) ||
           (github.event_name == 'push' && github.ref == 'refs/heads/main'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -125,15 +93,65 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  package:
+    needs: agent-context
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Validate package for publishing
+        # Unlike --to-archive below, --dry-run also fails on warnings.
+        run: flutter pub publish --dry-run
+      - name: Verify published example
+        run: |
+          archive="$RUNNER_TEMP/package.tar.gz"
+          package_dir="$RUNNER_TEMP/published-package"
+          # Create the publication archive without uploading it.
+          flutter pub publish --to-archive="$archive"
+          files="$(tar -tzf "$archive")"
+          if grep -E '(^|/)\.env($|\.)|\.(jks|keystore)$' <<<"$files" \
+              | grep -vFx 'example/.env.example'; then
+            echo "::error::Unexpected environment or signing-key file in the package"
+            exit 1
+          fi
+          # Tests and example platform folders are maintainer-only.
+          if grep -E '^(test|integration_test|example/(test|integration_test|android|ios|web))/' <<<"$files"; then
+            echo "::error::Unexpected test or example platform file in the package"
+            exit 1
+          fi
+          if ! grep -Fxq 'example/pubspec.lock' <<<"$files"; then
+            echo "::error::Example dependency lockfile is missing from the package"
+            exit 1
+          fi
+          mkdir -p "$package_dir"
+          tar -xzf "$archive" -C "$package_dir"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build published Android example
+        working-directory: ${{ runner.temp }}/published-package/example
+        # Follow the setup steps in example/README.md.
+        run: |
+          flutter create --empty --platforms=android,ios,web .
+          echo 'android.r8.proguardAndroidTxt.disallowed=false' >> android/gradle.properties
+          flutter analyze
+          flutter build apk --debug --dart-define-from-file=.env.example
+
   example:
-    needs: [lint-skills, check-agent-context]
+    needs: agent-context
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
@@ -143,34 +161,20 @@ jobs:
       - name: Run example widget tests
         working-directory: example
         run: flutter test --no-pub
-      # Flutter's included build otherwise resolves plugins only through the portal.
-      - name: Configure Flutter Gradle plugin repositories
-        run: |
-          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/flutter-plugin-repositories.gradle" <<'EOF'
-          gradle.beforeSettings { settings ->
-              def flutterGradle = new File(System.getenv("FLUTTER_ROOT"), "packages/flutter_tools/gradle")
-              if (settings.settingsDir.canonicalFile == flutterGradle.canonicalFile) {
-                  settings.pluginManagement.repositories {
-                      mavenCentral()
-                      gradlePluginPortal()
-                  }
-              }
-          }
-          EOF
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build checked-in Android example
         working-directory: example
         run: flutter build apk --debug --dart-define-from-file=.env.example
 
   example-ios:
-    needs: [lint-skills, check-agent-context]
+    needs: agent-context
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
@@ -191,7 +195,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
+      id-token: write # requested by the Codecov OIDC upload.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
