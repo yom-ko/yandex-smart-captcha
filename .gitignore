@@ -3,9 +3,7 @@
 .flutter-plugins
 .flutter-plugins-dependencies
 .fvm/
-.packages
 .pub-cache/
-.pub-preload-cache/
 .pub/
 .widget_preview/
 **/doc/api/
@@ -21,8 +19,12 @@ devtools_options.yaml
 # Android
 .gradle/
 .cxx/
+.kotlin/
 *.jks
 *.keystore
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
 **/android/**/GeneratedPluginRegistrant.java
 **/android/**/gradle-wrapper.jar
 **/android/captures/
@@ -32,7 +34,7 @@ devtools_options.yaml
 **/android/local.properties
 
 # iOS/Xcode
-**/ios/.generated/
+**/ios/**/.generated/
 **/ios/**/.sconsign.dblite
 **/ios/**/.symlinks/
 **/ios/**/.tags*
@@ -44,6 +46,7 @@ devtools_options.yaml
 **/ios/**/*.perspectivev3
 **/ios/**/*sync/
 **/ios/**/DerivedData/
+**/ios/**/dgph
 **/ios/**/Icon?
 **/ios/**/Pods/
 **/ios/**/profile
@@ -66,9 +69,6 @@ devtools_options.yaml
 !**/ios/**/default.mode2v3
 !**/ios/**/default.pbxuser
 !**/ios/**/default.perspectivev3
-
-# packages file containing multi-root paths
-.packages.generated
 
 # IntelliJ
 .idea/
