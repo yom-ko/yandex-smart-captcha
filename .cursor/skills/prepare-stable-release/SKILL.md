@@ -110,13 +110,16 @@ For `X.Y.Z`, use the highest-impact change:
    `gh run list --commit <HEAD-sha> --workflow main.yml --json databaseId,event,status,conclusion`.
    The newest must have status `completed` and conclusion `success`; `--exit-status` alone passes
    pending runs, so wait with `gh run watch <run-id> --exit-status`. Inspect its jobs with
-   `gh run view <run-id> --verbose`. If it failed, stop and ask.
+   `gh run view <run-id> --verbose`. If it failed, stop and ask. Markdown-only commits skip the
+   test and example jobs, and agent-docs-only commits also skip `package`. Treat skipped jobs as
+   `NOT RUN`, not as passes. The release tag's publish run always runs all of `main.yml`.
 2. Run the applicable latest-SDK checks from `main.yml` locally with the current flags, including
-   `./build-agent-context.sh --check`; record SDK versions. Run and evaluate the publish dry run
-   in step 5.
-3. If no successful minimum-SDK CI job exists for `HEAD`, or the release edits change SDK constraints
-   or dependencies, run that job's steps from `main.yml` locally in an isolated lane with the exact
-   minimum Flutter version. See `audit-sdk-constraints` for lane setup.
+   `./build-agent-context.sh --check` and `skills_lint`; record SDK versions. Run and evaluate the
+   publish dry run in step 5.
+3. If the minimum-SDK CI job for `HEAD` did not succeed (including when it was skipped), or the
+   release edits change SDK constraints or dependencies, run that job's steps from `main.yml`
+   locally in an isolated lane with the exact minimum Flutter version. See
+   `audit-sdk-constraints` for lane setup.
 4. Check formatting of existing Dart files changed since the last tag, including release edits:
    `git diff -z --name-only --diff-filter=d <last-tag> -- '*.dart' | xargs -0 -r dart format --output=none --set-exit-if-changed`.
    If example code changed, run relevant example tests (see `example/README.md`). Browser tests

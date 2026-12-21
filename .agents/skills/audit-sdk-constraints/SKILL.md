@@ -84,10 +84,13 @@ While working in lanes:
 2. Read `pubspec.yaml`, `example/pubspec.yaml`, and every workflow in `.github/workflows/`.
 3. Inspect SDK constraints, `dependency_overrides`, and any `pubspec_overrides.yaml`.
 4. Separate the published package from tooling and the example app. Only the package's code, metadata, SDK constraints, runtime dependencies, and published generated files affect consumers. Tooling- and example-only requirements do not by themselves justify raising the package floor.
-5. Find the latest `Main` run on `main` whose test jobs ran; Markdown-only changes skip them:
+5. Find the latest `Main` run on `main` whose `test-latest` job passed. Markdown-only changes skip the test jobs, so this run may be for a commit older than `HEAD`. The command prints the run ID and its commit:
 
    ```bash
-   for id in $(gh run list --workflow main.yml --branch main --limit 20 --json databaseId --jq '.[].databaseId'); do gh run view "$id" --json jobs --jq '.jobs[] | select(.name == "test-latest" and .conclusion == "success") | .name' | grep -q . && { echo "$id"; break; }; done
+   gh run list --workflow main.yml --branch main --limit 20 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"' |
+     while read -r id sha; do
+       [ "$(gh run view "$id" --json jobs --jq 'any(.jobs[]; .name == "test-latest" and .conclusion == "success")')" = true ] && { echo "$id $sha"; break; }
+     done
    ```
 
    CI logs do not print `flutter --version`, and the full log is very large, so extract the exact Flutter version of the `test-latest` and `test-minimum` jobs from the `subosito/flutter-action` cache keys:
